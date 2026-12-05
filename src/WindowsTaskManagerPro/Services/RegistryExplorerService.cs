@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -13,6 +15,37 @@ public class RegistryExplorerService
 {
     public const string TaskCacheTreeSubKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree";
     public const string TaskCacheTasksSubKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks";
+
+    private static readonly IntPtr HKEY_LOCAL_MACHINE = new(unchecked((int)0x80000002));
+    private const uint KEY_READ = 0x00020019;
+    private const uint DELETE = 0x00010000;
+    private const uint KEY_WOW64_64KEY = 0x0100;
+    private const int ERROR_SUCCESS = 0;
+    private const int ERROR_FILE_NOT_FOUND = 2;
+    private const int ERROR_ACCESS_DENIED = 5;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegOpenKeyExW(
+        IntPtr hKey,
+        string lpSubKey,
+        uint ulOptions,
+        uint samDesired,
+        out IntPtr phkResult);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegDeleteTreeW(
+        IntPtr hKey,
+        string? lpSubKey);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegDeleteKeyExW(
+        IntPtr hKey,
+        string lpSubKey,
+        uint samDesired,
+        uint reserved);
+
+    [DllImport("advapi32.dll", SetLastError = false)]
+    private static extern int RegCloseKey(IntPtr hKey);
 
     private readonly LoggingService _logging;
     private readonly SecurityService _security;
@@ -296,6 +329,20 @@ public class RegistryExplorerService
             var removedParts = new List<string>();
             var backupFiles = new List<string>();
 
+            // Discover linked GUID before removing anything via API
+            using var hklmRead = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            if (hasValidPath && !hasValidGuid)
+            {
+                var relTreeSub = cleanPath.Trim('\\');
+                using var existingNode = hklmRead.OpenSubKey($@"{TaskCacheTreeSubKey}\{relTreeSub}", false);
+                var discoveredGuid = CleanRegString(existingNode?.GetValue("Id") as string);
+                if (!string.IsNullOrWhiteSpace(discoveredGuid))
+                {
+                    cleanGuid = discoveredGuid;
+                    hasValidGuid = true;
+                }
+            }
+
             // 1. Optional .reg + XML backup before deletion
             if (!string.IsNullOrWhiteSpace(backupDirectory))
             {
@@ -357,54 +404,50 @@ public class RegistryExplorerService
                 }
             }
 
-            // 3. Delete directly from HKLM (64-bit view) TaskCache\Tree and TaskCache\Tasks
-            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            // 3. Delete remaining keys from HKLM (64-bit) using strictly KEY_READ | DELETE
+            //    (Windows grants BUILTIN\Administrators "Delete, ReadKey" on TaskCache\Tree and TaskCache\Tasks,
+            //     NOT KEY_WRITE, which is why RegistryKey.OpenSubKey(..., writable: true) fails.)
+            var deletionErrors = new List<string>();
 
             if (hasValidPath)
             {
                 var relTreeSub = cleanPath.Trim('\\');
-                using var treeRoot = hklm.OpenSubKey(TaskCacheTreeSubKey, writable: true);
-                if (treeRoot != null)
+                var fullTreeSub = $@"{TaskCacheTreeSubKey}\{relTreeSub}";
+                if (RegistrySubKeyExists(hklmRead, fullTreeSub))
                 {
-                    // Before deleting Tree key, check if it has an Id GUID we weren't passed
-                    if (!hasValidGuid)
-                    {
-                        using var existingNode = treeRoot.OpenSubKey(relTreeSub, false);
-                        var discoveredGuid = CleanRegString(existingNode?.GetValue("Id") as string);
-                        if (!string.IsNullOrWhiteSpace(discoveredGuid))
-                        {
-                            cleanGuid = discoveredGuid;
-                            hasValidGuid = true;
-                        }
-                    }
-
-                    using var checkSub = treeRoot.OpenSubKey(relTreeSub, false);
-                    if (checkSub != null)
-                    {
-                        treeRoot.DeleteSubKeyTree(relTreeSub, throwOnMissingSubKey: false);
+                    var (deleted, errMsg) = DeleteHklmSubKeyTreeWithDeleteRight(TaskCacheTreeSubKey, relTreeSub);
+                    if (deleted)
                         removedParts.Add($"Tree\\{relTreeSub}");
-                    }
+                    else if (!string.IsNullOrEmpty(errMsg))
+                        deletionErrors.Add($"Tree\\{relTreeSub}: {errMsg}");
                 }
             }
 
             if (hasValidGuid)
             {
-                using var tasksRoot = hklm.OpenSubKey(TaskCacheTasksSubKey, writable: true);
-                if (tasksRoot != null)
+                var fullTasksSub = $@"{TaskCacheTasksSubKey}\{cleanGuid}";
+                if (RegistrySubKeyExists(hklmRead, fullTasksSub))
                 {
-                    using var checkGuid = tasksRoot.OpenSubKey(cleanGuid, false);
-                    if (checkGuid != null)
-                    {
-                        tasksRoot.DeleteSubKeyTree(cleanGuid, throwOnMissingSubKey: false);
+                    var (deleted, errMsg) = DeleteHklmSubKeyTreeWithDeleteRight(TaskCacheTasksSubKey, cleanGuid);
+                    if (deleted)
                         removedParts.Add($"Tasks\\{cleanGuid}");
-                    }
+                    else if (!string.IsNullOrEmpty(errMsg))
+                        deletionErrors.Add($"Tasks\\{cleanGuid}: {errMsg}");
                 }
             }
 
             var targetLabel = hasValidPath ? cleanPath : cleanGuid;
             if (removedParts.Count == 0)
             {
-                throw new InvalidOperationException($"Nenhuma chave foi removida para '{targetLabel}' (já inexistente ou protegida por permissões SYSTEM/TrustedInstaller).");
+                var reason = deletionErrors.Count > 0
+                    ? string.Join(" | ", deletionErrors)
+                    : $"Chave já inexistente ou sem permissão para '{targetLabel}'.";
+                throw new InvalidOperationException(reason);
+            }
+
+            if (deletionErrors.Count > 0)
+            {
+                _logging.LogWarn("Registo", $"Eliminação parcial em '{targetLabel}'.", string.Join(" | ", deletionErrors));
             }
 
             var summary = $"Eliminado: {string.Join(", ", removedParts)}" +
@@ -420,6 +463,78 @@ public class RegistryExplorerService
 
             return summary;
         });
+    }
+
+    private static bool RegistrySubKeyExists(RegistryKey baseKey, string subKeyPath)
+    {
+        try
+        {
+            using var k = baseKey.OpenSubKey(subKeyPath, writable: false);
+            return k != null;
+        }
+        catch
+        {
+            return true; // Assume present if read was restricted so delete attempt reports real status
+        }
+    }
+
+    /// <summary>
+    /// Deletes a subkey tree under HKLM using strictly KEY_READ | DELETE | KEY_WOW64_64KEY,
+    /// matching the native ACL ("Delete, ReadKey") that Windows grants to BUILTIN\Administrators
+    /// on Schedule\TaskCache\Tree and Schedule\TaskCache\Tasks.
+    /// </summary>
+    private static (bool Deleted, string? ErrorMessage) DeleteHklmSubKeyTreeWithDeleteRight(string parentSubKeyPath, string targetRelativeSubKey)
+    {
+        // Split targetRelativeSubKey into immediate parent + leaf so RegDeleteTreeW operates on the direct parent
+        string openParent = parentSubKeyPath;
+        string leaf = targetRelativeSubKey.Trim('\\');
+        int lastSlash = leaf.LastIndexOf('\\');
+        if (lastSlash > 0)
+        {
+            openParent = $@"{parentSubKeyPath}\{leaf[..lastSlash]}";
+            leaf = leaf[(lastSlash + 1)..];
+        }
+
+        int openRc = RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            openParent,
+            0,
+            KEY_READ | DELETE | KEY_WOW64_64KEY,
+            out IntPtr hParent);
+
+        if (openRc == ERROR_FILE_NOT_FOUND)
+            return (false, null);
+
+        if (openRc != ERROR_SUCCESS)
+        {
+            var msg = openRc == ERROR_ACCESS_DENIED
+                ? "Acesso negado pelo Windows (chave protegida por SYSTEM/TrustedInstaller)."
+                : new Win32Exception(openRc).Message;
+            return (false, msg);
+        }
+
+        try
+        {
+            int delRc = RegDeleteTreeW(hParent, leaf);
+            if (delRc == ERROR_ACCESS_DENIED)
+            {
+                // Fallback for leaf keys with no subkeys where only DELETE is granted on the leaf
+                delRc = RegDeleteKeyExW(hParent, leaf, KEY_WOW64_64KEY, 0);
+            }
+            if (delRc == ERROR_SUCCESS)
+                return (true, null);
+            if (delRc == ERROR_FILE_NOT_FOUND)
+                return (false, null);
+
+            var msg = delRc == ERROR_ACCESS_DENIED
+                ? "Acesso negado pelo Windows (chave protegida por SYSTEM/TrustedInstaller)."
+                : new Win32Exception(delRc).Message;
+            return (false, msg);
+        }
+        finally
+        {
+            RegCloseKey(hParent);
+        }
     }
 
     public Task<string> DeleteRegistryNodeAsync(RegistryTreeNode node, string? backupDirectory = null)
