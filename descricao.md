@@ -48,7 +48,7 @@ A aplicação segue rigorosamente o padrão **MVVM (Model-View-ViewModel)** com 
 - Navegador hierárquico de chaves, visualizador de valores e GUIDs.
 - Motor de diagnóstico e cruzamento **Tree ↔ Tasks ↔ API do Agendador** para detetar entradas órfãs em `Tree`, chaves órfãs em `Tasks`, caminhos inconsistentes ou tarefas ausentes/restritas.
 - Exportação de relatórios de diagnóstico em **JSON, CSV e TXT**.
-- **Segurança estrutural:** nenhuma eliminação direta de chaves internas do `TaskCache` é permitida em substituição da API oficial do Agendador.
+- **Eliminação Protegida no Registo:** permite apagar entradas individuais ou selecionadas em lote (em `TaskCache\Tree`, `TaskCache\Tasks\{GUID}` e no Agendador associado) com verificação obrigatória de Administrador, alerta para tarefas críticas do sistema, proteção das chaves raiz e criação automática opcional de cópia de segurança `.reg` / XML antes da remoção.
 
 ### 3.5. Segurança, Proteção, Logs e Backup/Restauro
 - Deteção automática de privilégios de Administrador com elevação UAC num clique, permitindo leitura sem elevação sempre que possível.

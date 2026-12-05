@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
+using Microsoft.Win32.TaskScheduler;
 using WindowsTaskManagerPro.Models;
+using Task = System.Threading.Tasks.Task;
 
 namespace WindowsTaskManagerPro.Services;
 
@@ -20,14 +23,20 @@ public class RegistryExplorerService
         _security = security;
     }
 
+    private static string CleanRegString(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        return raw.Trim('\0', ' ', '\t', '\r', '\n');
+    }
+
     public Task<RegistryDiagnosticsResult> ScanAndDiagnoseAsync(IReadOnlyList<ScheduledTaskItem> schedulerTasks)
     {
         return Task.Run(() =>
         {
             var result = new RegistryDiagnosticsResult { ScannedAt = DateTime.Now };
             var treeMap = new Dictionary<string, (string Guid, RegistryTreeNode Node)>(StringComparer.OrdinalIgnoreCase);
-            var tasksKeyMap = new Dictionary<string, (string? PathValue, RegistryTreeNode Node)>(StringComparer.OrdinalIgnoreCase);
-            var schedulerMap = schedulerTasks.ToDictionary(t => t.Path, t => t, StringComparer.OrdinalIgnoreCase);
+            var tasksKeyMap = new Dictionary<string, (string PathValue, RegistryTreeNode Node)>(StringComparer.OrdinalIgnoreCase);
+            var schedulerMap = schedulerTasks.ToDictionary(t => NormalizeTaskPath(t.Path), t => t, StringComparer.OrdinalIgnoreCase);
 
             using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
 
@@ -76,11 +85,12 @@ public class RegistryExplorerService
                     };
                     ReadValues(tasksKey, rootTasksNode);
 
-                    foreach (var guidName in tasksKey.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+                    foreach (var rawGuidName in tasksKey.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
                     {
+                        var guidName = CleanRegString(rawGuidName);
                         try
                         {
-                            using var sub = tasksKey.OpenSubKey(guidName, false);
+                            using var sub = tasksKey.OpenSubKey(rawGuidName, false);
                             if (sub == null) continue;
 
                             var node = new RegistryTreeNode
@@ -92,7 +102,7 @@ public class RegistryExplorerService
                                 TaskGuid = guidName
                             };
                             ReadValues(sub, node);
-                            var pathVal = sub.GetValue("Path") as string;
+                            var pathVal = CleanRegString(sub.GetValue("Path") as string);
                             tasksKeyMap[guidName] = (pathVal, node);
                             rootTasksNode.Children.Add(node);
                         }
@@ -134,8 +144,8 @@ public class RegistryExplorerService
                 bool tasksExists = !string.IsNullOrWhiteSpace(guid) && tasksKeyMap.ContainsKey(guid);
                 if (tasksExists) matchedGuids.Add(guid);
 
-                bool schedExists = schedulerMap.TryGetValue(taskPath, out var schedTask);
-                if (schedExists) matchedSchedulerPaths.Add(taskPath);
+                bool schedExists = schedulerMap.TryGetValue(NormalizeTaskPath(taskPath), out var schedTask);
+                if (schedExists) matchedSchedulerPaths.Add(NormalizeTaskPath(taskPath));
 
                 string status;
                 string statusDisplay;
@@ -194,6 +204,7 @@ public class RegistryExplorerService
                     TreeKeyExists = true,
                     TasksKeyExists = tasksExists,
                     SchedulerExists = schedExists,
+                    IsSystemCritical = _security.IsCriticalSystemTask(taskPath, schedTask?.Author ?? "", schedTask?.UserId ?? ""),
                     SchedulerState = schedTask?.StateDisplay ?? "—",
                     Status = status,
                     StatusDisplay = statusDisplay,
@@ -208,7 +219,7 @@ public class RegistryExplorerService
                 var (pathVal, tasksNode) = kv.Value;
                 var displayPath = string.IsNullOrWhiteSpace(pathVal) ? "(Sem caminho associado)" : pathVal;
                 bool schedExists = !string.IsNullOrWhiteSpace(pathVal) && schedulerMap.TryGetValue(NormalizeTaskPath(pathVal), out var schedTask);
-                if (schedExists) matchedSchedulerPaths.Add(NormalizeTaskPath(pathVal!));
+                if (schedExists) matchedSchedulerPaths.Add(NormalizeTaskPath(pathVal));
 
                 result.OrphanTasksCount++;
                 tasksNode.HasDiagnosticIssue = true;
@@ -221,17 +232,18 @@ public class RegistryExplorerService
                     TreeKeyExists = false,
                     TasksKeyExists = true,
                     SchedulerExists = schedExists,
-                    SchedulerState = schedExists ? schedulerMap[NormalizeTaskPath(pathVal!)].StateDisplay : "—",
+                    IsSystemCritical = _security.IsCriticalSystemTask(displayPath, "", ""),
+                    SchedulerState = schedExists ? schedulerMap[NormalizeTaskPath(pathVal)].StateDisplay : "—",
                     Status = "OrphanTasks",
                     StatusDisplay = "Órfã em Tasks",
                     Details = $"A chave Tasks\\{kv.Key} não tem nenhuma entrada correspondente em TaskCache\\Tree."
                 });
             }
 
-            // 5. Tasks in Scheduler not found in Registry (rare or access-restricted)
+            // 5. Tasks in Scheduler not found in Registry
             foreach (var st in schedulerTasks.OrderBy(t => t.Path, StringComparer.OrdinalIgnoreCase))
             {
-                if (matchedSchedulerPaths.Contains(st.Path)) continue;
+                if (matchedSchedulerPaths.Contains(NormalizeTaskPath(st.Path))) continue;
                 result.MissingInRegistryCount++;
                 result.Links.Add(new RegistryTaskLinkItem
                 {
@@ -240,6 +252,7 @@ public class RegistryExplorerService
                     TreeKeyExists = false,
                     TasksKeyExists = false,
                     SchedulerExists = true,
+                    IsSystemCritical = st.IsSystemCritical,
                     SchedulerState = st.StateDisplay,
                     Status = "MissingInRegistry",
                     StatusDisplay = "Ausente no Registo",
@@ -252,11 +265,207 @@ public class RegistryExplorerService
                 "Diagnóstico TaskCache",
                 $@"HKLM\{TaskCacheTreeSubKey}",
                 result.TotalIssues == 0 ? "Sucesso" : "Aviso",
-                $"Analisadas {result.TotalTreeEntries} entradas Tree e {result.TotalTasksKeys} chaves Tasks ({result.TotalIssues} ocorrência(s)).",
+                $"Analisadas {result.TotalTreeEntries} entradas Tree e {result.TotalTasksKeys} chaves Tasks ({result.ConsistentCount} consistentes, {result.TotalIssues} ocorrência(s)).",
                 isElevated: _security.IsAdministrator);
 
             return result;
         });
+    }
+
+    public Task<string> DeleteTaskFromRegistryAsync(
+        string? taskPath,
+        string? taskGuid,
+        bool deleteFromSchedulerIfPresent = true,
+        string? backupDirectory = null)
+    {
+        return Task.Run(() =>
+        {
+            if (!_security.IsAdministrator)
+                throw new UnauthorizedAccessException("É necessário executar a aplicação como Administrador para apagar chaves do Registo (HKLM\\...\\TaskCache).");
+
+            var cleanPath = NormalizeTaskPath(taskPath ?? string.Empty);
+            var hasValidPath = !string.IsNullOrWhiteSpace(taskPath) &&
+                               !taskPath.StartsWith("(Sem", StringComparison.OrdinalIgnoreCase) &&
+                               cleanPath != "\\";
+            var cleanGuid = CleanRegString(taskGuid);
+            var hasValidGuid = !string.IsNullOrWhiteSpace(cleanGuid) && cleanGuid != "—";
+
+            if (!hasValidPath && !hasValidGuid)
+                throw new ArgumentException("Não existe um caminho Tree nem um GUID Tasks válido para eliminar.");
+
+            var removedParts = new List<string>();
+            var backupFiles = new List<string>();
+
+            // 1. Optional .reg + XML backup before deletion
+            if (!string.IsNullOrWhiteSpace(backupDirectory))
+            {
+                var regBackupDir = Path.Combine(backupDirectory, "RegistryBackups");
+                Directory.CreateDirectory(regBackupDir);
+                var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                var safeLabel = SanitizeFileName(hasValidPath ? cleanPath.Trim('\\').Replace('\\', '_') : cleanGuid);
+
+                if (hasValidPath)
+                {
+                    var treeRegKey = $@"HKLM\{TaskCacheTreeSubKey}\{cleanPath.Trim('\\')}";
+                    var regFile = Path.Combine(regBackupDir, $"Tree_{safeLabel}_{stamp}.reg");
+                    if (TryExportRegKey(treeRegKey, regFile))
+                        backupFiles.Add(regFile);
+                }
+                if (hasValidGuid)
+                {
+                    var tasksRegKey = $@"HKLM\{TaskCacheTasksSubKey}\{cleanGuid}";
+                    var regFile = Path.Combine(regBackupDir, $"Tasks_{SanitizeFileName(cleanGuid)}_{stamp}.reg");
+                    if (TryExportRegKey(tasksRegKey, regFile))
+                        backupFiles.Add(regFile);
+                }
+
+                if (hasValidPath)
+                {
+                    try
+                    {
+                        using var ts = new TaskService();
+                        var existingTask = ts.GetTask(cleanPath);
+                        if (existingTask != null)
+                        {
+                            var xmlFile = Path.Combine(regBackupDir, $"Task_{safeLabel}_{stamp}.xml");
+                            File.WriteAllText(xmlFile, existingTask.Xml, Encoding.Unicode);
+                            backupFiles.Add(xmlFile);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            // 2. If registered in Windows Task Scheduler API, delete via official API first
+            if (deleteFromSchedulerIfPresent && hasValidPath)
+            {
+                try
+                {
+                    using var ts = new TaskService();
+                    var t = ts.GetTask(cleanPath);
+                    if (t != null)
+                    {
+                        t.Folder.DeleteTask(t.Name, false);
+                        removedParts.Add("Agendador (API)");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logging.LogWarn("Registo", $"Remoção via API para {cleanPath} falhou; a prosseguir com eliminação no Registo.", ex.Message);
+                }
+            }
+
+            // 3. Delete directly from HKLM (64-bit view) TaskCache\Tree and TaskCache\Tasks
+            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+
+            if (hasValidPath)
+            {
+                var relTreeSub = cleanPath.Trim('\\');
+                using var treeRoot = hklm.OpenSubKey(TaskCacheTreeSubKey, writable: true);
+                if (treeRoot != null)
+                {
+                    // Before deleting Tree key, check if it has an Id GUID we weren't passed
+                    if (!hasValidGuid)
+                    {
+                        using var existingNode = treeRoot.OpenSubKey(relTreeSub, false);
+                        var discoveredGuid = CleanRegString(existingNode?.GetValue("Id") as string);
+                        if (!string.IsNullOrWhiteSpace(discoveredGuid))
+                        {
+                            cleanGuid = discoveredGuid;
+                            hasValidGuid = true;
+                        }
+                    }
+
+                    using var checkSub = treeRoot.OpenSubKey(relTreeSub, false);
+                    if (checkSub != null)
+                    {
+                        treeRoot.DeleteSubKeyTree(relTreeSub, throwOnMissingSubKey: false);
+                        removedParts.Add($"Tree\\{relTreeSub}");
+                    }
+                }
+            }
+
+            if (hasValidGuid)
+            {
+                using var tasksRoot = hklm.OpenSubKey(TaskCacheTasksSubKey, writable: true);
+                if (tasksRoot != null)
+                {
+                    using var checkGuid = tasksRoot.OpenSubKey(cleanGuid, false);
+                    if (checkGuid != null)
+                    {
+                        tasksRoot.DeleteSubKeyTree(cleanGuid, throwOnMissingSubKey: false);
+                        removedParts.Add($"Tasks\\{cleanGuid}");
+                    }
+                }
+            }
+
+            var targetLabel = hasValidPath ? cleanPath : cleanGuid;
+            if (removedParts.Count == 0)
+            {
+                throw new InvalidOperationException($"Nenhuma chave foi removida para '{targetLabel}' (já inexistente ou protegida por permissões SYSTEM/TrustedInstaller).");
+            }
+
+            var summary = $"Eliminado: {string.Join(", ", removedParts)}" +
+                          (backupFiles.Count > 0 ? $" (Backup guardado: {backupFiles.Count} ficheiro(s))" : "");
+
+            _logging.RecordActivity(
+                "Registo",
+                targetLabel,
+                hasValidGuid ? $@"HKLM\{TaskCacheTasksSubKey}\{cleanGuid}" : $@"HKLM\{TaskCacheTreeSubKey}{cleanPath}",
+                "Sucesso",
+                summary,
+                isElevated: _security.IsAdministrator);
+
+            return summary;
+        });
+    }
+
+    public Task<string> DeleteRegistryNodeAsync(RegistryTreeNode node, string? backupDirectory = null)
+    {
+        if (node == null)
+            throw new ArgumentNullException(nameof(node));
+
+        if (node.RelativePath == "\\" ||
+            node.FullRegistryPath.Equals($@"HKLM\{TaskCacheTreeSubKey}", StringComparison.OrdinalIgnoreCase) ||
+            node.FullRegistryPath.Equals($@"HKLM\{TaskCacheTasksSubKey}", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Operação bloqueada: não é permitido eliminar a chave raiz TaskCache\\Tree ou TaskCache\\Tasks.");
+        }
+
+        if (node.Section.Equals("Tree", StringComparison.OrdinalIgnoreCase))
+        {
+            return DeleteTaskFromRegistryAsync(node.RelativePath, node.TaskGuid, deleteFromSchedulerIfPresent: true, backupDirectory: backupDirectory);
+        }
+        else
+        {
+            var pathVal = node.Values.FirstOrDefault(v => v.Name.Equals("Path", StringComparison.OrdinalIgnoreCase))?.DataDisplay;
+            return DeleteTaskFromRegistryAsync(pathVal, node.Name, deleteFromSchedulerIfPresent: true, backupDirectory: backupDirectory);
+        }
+    }
+
+    private static bool TryExportRegKey(string fullRegPath, string destinationFile)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "reg.exe",
+                Arguments = $"export \"{fullRegPath}\" \"{destinationFile}\" /y /reg:64",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using var p = Process.Start(psi);
+            p?.WaitForExit(5000);
+            return p?.ExitCode == 0 && File.Exists(destinationFile);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void TraverseTreeKey(
@@ -274,14 +483,14 @@ public class RegistryExplorerService
                 using var sub = key.OpenSubKey(subName, false);
                 if (sub == null) continue;
 
-                var guidVal = sub.GetValue("Id") as string;
+                var guidVal = CleanRegString(sub.GetValue("Id") as string);
                 var childNode = new RegistryTreeNode
                 {
                     Name = subName,
                     RelativePath = childRel,
                     FullRegistryPath = $@"HKLM\{TaskCacheTreeSubKey}{childRel}",
                     Section = "Tree",
-                    TaskGuid = guidVal
+                    TaskGuid = string.IsNullOrEmpty(guidVal) ? null : guidVal
                 };
 
                 ReadValues(sub, childNode);
@@ -343,10 +552,10 @@ public class RegistryExplorerService
                 bytes.Length <= 48
                     ? BitConverter.ToString(bytes).Replace("-", " ")
                     : $"{BitConverter.ToString(bytes, 0, 32).Replace("-", " ")} ... ({bytes.Length} bytes)",
-            RegistryValueKind.MultiString when val is string[] arr => string.Join(" | ", arr),
+            RegistryValueKind.MultiString when val is string[] arr => string.Join(" | ", arr.Select(CleanRegString)),
             RegistryValueKind.DWord => $"{val} (0x{Convert.ToInt32(val):X8})",
             RegistryValueKind.QWord => $"{val} (0x{Convert.ToInt64(val):X16})",
-            _ => val.ToString() ?? string.Empty
+            _ => CleanRegString(val.ToString())
         };
     }
 
@@ -410,7 +619,15 @@ public class RegistryExplorerService
 
     private static string NormalizeTaskPath(string path)
     {
-        var p = path.Trim();
+        var p = CleanRegString(path);
+        if (string.IsNullOrEmpty(p)) return string.Empty;
         return p.StartsWith("\\") ? p : "\\" + p;
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        foreach (var c in Path.GetInvalidFileNameChars())
+            name = name.Replace(c, '_');
+        return name.Length > 80 ? name[..80] : name;
     }
 }

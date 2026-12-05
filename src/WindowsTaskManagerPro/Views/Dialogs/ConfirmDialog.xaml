@@ -49,7 +49,7 @@
                         CornerRadius="10" Background="{DynamicResource BgElevatedBrush}"
                         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
                     <CheckBox x:Name="BackupCheckBox" Style="{StaticResource ModernCheckBoxStyle}" IsChecked="True"
-                              Content="Exportar cópia de segurança XML antes de eliminar (recomendado)" />
+                              Content="Exportar cópia de segurança (XML / .reg) antes de eliminar (recomendado)" />
                 </Border>
             </StackPanel>
 

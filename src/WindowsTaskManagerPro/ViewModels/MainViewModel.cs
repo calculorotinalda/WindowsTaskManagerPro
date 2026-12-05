@@ -899,6 +899,149 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    public async Task DeleteRegistryTasksAsync(RegistryTaskLinkItem? param)
+    {
+        var checkedItems = FilteredRegistryLinks.Where(l => l.IsSelected).ToList();
+        var targets = checkedItems.Count > 0
+            ? checkedItems
+            : (param != null ? new List<RegistryTaskLinkItem> { param }
+            : (SelectedRegistryLink != null ? new List<RegistryTaskLinkItem> { SelectedRegistryLink } : new List<RegistryTaskLinkItem>()));
+
+        if (targets.Count == 0)
+        {
+            ShowToast("Nenhuma Entrada Selecionada", "Selecione uma ou mais entradas na tabela do Registo para eliminar.", "Info");
+            return;
+        }
+
+        if (!IsAdministrator)
+        {
+            ShowToast("Privilégios de Administrador Necessários",
+                "Para apagar chaves do Registo (HKLM\\...\\TaskCache), clique em 'Modo Padrão (Elevar UAC)' na barra superior.", "Warning");
+            Logging.RecordActivity("Registo", targets[0].TaskPath, targets[0].TaskGuid, "Bloqueado",
+                "Tentativa de eliminação no Registo sem privilégios de Administrador.", isElevated: false);
+            return;
+        }
+
+        var criticalCount = targets.Count(t => t.IsSystemCritical);
+        var title = criticalCount > 0
+            ? "ALERTA — Apagar Tarefa(s) do Registo (Sistema)"
+            : "Apagar Tarefa(s) do Registo (TaskCache)";
+
+        var desc = targets.Count == 1
+            ? $"Deseja eliminar do Registo do Windows a entrada:\n• Caminho: {targets[0].TaskPath}\n• GUID: {targets[0].TaskGuid}\n• Diagnóstico: {targets[0].StatusDisplay}\n\nSerão removidas as chaves em TaskCache\\Tree, TaskCache\\Tasks e o registo associado no Agendador (se existir)."
+            : $"Deseja eliminar {targets.Count} entrada(s) selecionada(s) do Registo do Windows (TaskCache\\Tree e TaskCache\\Tasks)?";
+
+        if (criticalCount > 0)
+        {
+            desc += $"\n\nATENÇÃO: {criticalCount} entrada(s) pertence(m) a tarefas críticas do sistema Windows (\\Microsoft\\Windows\\*). Recomendamos manter a cópia de segurança (.reg / XML) ativada.";
+        }
+
+        var (confirmed, backupChecked) = ConfirmDialogRequested?.Invoke(
+            title,
+            desc,
+            targets.Count == 1 ? "Apagar do Registo" : $"Apagar {targets.Count} do Registo",
+            true,
+            true) ?? (false, true);
+
+        if (!confirmed) return;
+
+        string? backupDir = backupChecked ? DefaultBackupDirectory : null;
+        int ok = 0, fail = 0;
+        string lastError = string.Empty;
+
+        try
+        {
+            IsBusy = true;
+            BusyMessage = $"A eliminar {targets.Count} entrada(s) do Registo TaskCache...";
+
+            foreach (var item in targets)
+            {
+                try
+                {
+                    await RegistryService.DeleteTaskFromRegistryAsync(
+                        item.TaskPath,
+                        item.TaskGuid,
+                        deleteFromSchedulerIfPresent: true,
+                        backupDirectory: backupDir);
+                    ok++;
+                }
+                catch (Exception ex)
+                {
+                    fail++;
+                    lastError = ex.Message;
+                    Logging.RecordActivity("Registo", item.TaskPath, item.TaskGuid, "Erro",
+                        "Falha ao eliminar entrada do Registo.", ex.Message, IsAdministrator);
+                }
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+            BusyMessage = string.Empty;
+        }
+
+        ShowToast(
+            "Eliminação no Registo Concluída",
+            $"{ok} entrada(s) eliminada(s)" +
+            (backupChecked && ok > 0 ? " (backup .reg guardado)" : "") +
+            (fail > 0 ? $" • {fail} falha(s): {lastError}" : "."),
+            fail > 0 ? "Warning" : "Success");
+
+        await RefreshAllTasksAsync(true);
+        await ScanRegistryAsync();
+    }
+
+    [RelayCommand]
+    public async Task DeleteSelectedRegistryNodeAsync()
+    {
+        if (SelectedRegistryNode == null)
+        {
+            ShowToast("Nenhuma Chave Selecionada", "Selecione uma chave em TaskCache\\Tree ou TaskCache\\Tasks no navegador.", "Info");
+            return;
+        }
+
+        if (!IsAdministrator)
+        {
+            ShowToast("Privilégios de Administrador Necessários",
+                "Execute a aplicação como Administrador para eliminar chaves do Registo.", "Warning");
+            return;
+        }
+
+        var node = SelectedRegistryNode;
+        var isCritical = Security.IsCriticalSystemTask(node.RelativePath, "", "");
+        var (confirmed, backupChecked) = ConfirmDialogRequested?.Invoke(
+            isCritical ? "ALERTA — Eliminar Chave de Sistema do Registo" : "Eliminar Chave do Registo",
+            $"Deseja eliminar a chave selecionada e a respetiva associação em TaskCache?\n\nChave: {node.FullRegistryPath}" +
+            (string.IsNullOrEmpty(node.TaskGuid) ? "" : $"\nGUID associado: {node.TaskGuid}"),
+            "Eliminar Chave",
+            true,
+            true) ?? (false, true);
+
+        if (!confirmed) return;
+
+        try
+        {
+            IsBusy = true;
+            BusyMessage = $"A eliminar {node.Name} do Registo...";
+            var summary = await RegistryService.DeleteRegistryNodeAsync(node, backupChecked ? DefaultBackupDirectory : null);
+            ShowToast("Chave Eliminada", summary, "Success");
+            SelectedRegistryNode = null;
+            await RefreshAllTasksAsync(true);
+            await ScanRegistryAsync();
+        }
+        catch (Exception ex)
+        {
+            Logging.RecordActivity("Registo", node.Name, node.FullRegistryPath, "Erro", "Falha ao eliminar chave.", ex.Message, IsAdministrator);
+            ShowToast("Erro ao Eliminar Chave", ex.Message, "Error");
+        }
+        finally
+        {
+            IsBusy = false;
+            BusyMessage = string.Empty;
+        }
+    }
+
     // ==================== HISTORY & LOGS ====================
 
     private void ApplyHistoryFilter()

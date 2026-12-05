@@ -34,13 +34,17 @@ public partial class RegistryTreeNode : ObservableObject
         : $"{Name}  [{TaskGuid}]";
 }
 
-public class RegistryTaskLinkItem
+public partial class RegistryTaskLinkItem : ObservableObject
 {
+    [ObservableProperty]
+    private bool _isSelected;
+
     public string TaskPath { get; set; } = string.Empty;
     public string TaskGuid { get; set; } = string.Empty;
     public bool TreeKeyExists { get; set; }
     public bool TasksKeyExists { get; set; }
     public bool SchedulerExists { get; set; }
+    public bool IsSystemCritical { get; set; }
     public string SchedulerState { get; set; } = "—";
     public string Status { get; set; } = "OK"; // OK, OrphanTree, OrphanTasks, MissingInScheduler, MissingInRegistry, Inconsistent
     public string StatusDisplay { get; set; } = "Consistente";

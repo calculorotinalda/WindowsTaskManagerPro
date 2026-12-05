@@ -656,12 +656,14 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Content="🔍 Analisar Registo" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ScanRegistryCommand}" Margin="0,0,8,0" />
+                                <Button Content="🗑 Eliminar do Registo" Style="{StaticResource DangerButtonStyle}" Command="{Binding DeleteRegistryTasksCommand}" Margin="0,0,8,0"
+                                        ToolTip="Elimina as entradas selecionadas em TaskCache\Tree, TaskCache\Tasks e no Agendador (com backup .reg opcional)" />
                                 <Button Content="Exportar Diagnóstico" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportRegistryReportCommand}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="Registry Explorer — TaskCache\Tree &amp; TaskCache\Tasks" FontSize="17" FontWeight="Bold" />
                                 <TextBlock Text="{Binding RegScanStatus}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
-                                <TextBlock Text="Modo protegido de inspeção e diagnóstico: a eliminação de tarefas é sempre executada exclusivamente via API oficial do Agendador para evitar corrupção da base de dados."
+                                <TextBlock Text="Eliminação protegida: requer Administrador, alerta em tarefas de sistema e cria cópia de segurança (.reg / XML) antes de remover chaves do Registo."
                                            FontSize="11" Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
@@ -712,9 +714,17 @@
                                 </WrapPanel>
                                 <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="0">
                                     <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding FilteredRegistryLinks}"
-                                              SelectedItem="{Binding SelectedRegistryLink}" IsReadOnly="True">
+                                              SelectedItem="{Binding SelectedRegistryLink, Mode=TwoWay}">
+                                        <DataGrid.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Eliminar do Registo (Tree + Tasks)" Command="{Binding DeleteRegistryTasksCommand}" />
+                                                <Separator />
+                                                <MenuItem Header="Analisar Registo Novamente" Command="{Binding ScanRegistryCommand}" />
+                                            </ContextMenu>
+                                        </DataGrid.ContextMenu>
                                         <DataGrid.Columns>
-                                            <DataGridTemplateColumn Header="Diagnóstico" Width="155" SortMemberPath="StatusDisplay">
+                                            <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="34" />
+                                            <DataGridTemplateColumn Header="Diagnóstico" Width="148" SortMemberPath="StatusDisplay">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <TextBlock Text="{Binding StatusDisplay}" FontWeight="Bold"
@@ -722,12 +732,21 @@
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
-                                            <DataGridTextColumn Header="Caminho da Tarefa" Binding="{Binding TaskPath}" Width="1.5*" />
-                                            <DataGridTextColumn Header="GUID (TaskCache)" Binding="{Binding TaskGuid}" Width="245" />
-                                            <DataGridCheckBoxColumn Header="Tree" Binding="{Binding TreeKeyExists, Mode=OneWay}" Width="55" />
-                                            <DataGridCheckBoxColumn Header="Tasks" Binding="{Binding TasksKeyExists, Mode=OneWay}" Width="58" />
-                                            <DataGridCheckBoxColumn Header="API" Binding="{Binding SchedulerExists, Mode=OneWay}" Width="50" />
-                                            <DataGridTextColumn Header="Detalhes" Binding="{Binding Details}" Width="1.8*" />
+                                            <DataGridTextColumn Header="Caminho da Tarefa" Binding="{Binding TaskPath}" Width="1.5*" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="GUID (TaskCache)" Binding="{Binding TaskGuid}" Width="235" IsReadOnly="True" />
+                                            <DataGridCheckBoxColumn Header="Tree" Binding="{Binding TreeKeyExists, Mode=OneWay}" Width="48" IsReadOnly="True" />
+                                            <DataGridCheckBoxColumn Header="Tasks" Binding="{Binding TasksKeyExists, Mode=OneWay}" Width="52" IsReadOnly="True" />
+                                            <DataGridCheckBoxColumn Header="API" Binding="{Binding SchedulerExists, Mode=OneWay}" Width="46" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Detalhes" Binding="{Binding Details}" Width="1.6*" IsReadOnly="True" />
+                                            <DataGridTemplateColumn Header="Ação" Width="96">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Apagar" Style="{StaticResource DangerButtonStyle}" Padding="10,4" FontSize="11.5"
+                                                                Command="{Binding DataContext.DeleteRegistryTasksCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Border>
@@ -788,11 +807,15 @@
 
                                 <Border Grid.Column="2" Style="{StaticResource GlassCardStyle}" Padding="14">
                                     <DockPanel>
-                                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                                            <TextBlock Text="Valores da Chave Selecionada" FontSize="13.5" FontWeight="Bold" />
-                                            <TextBlock Text="{Binding SelectedRegistryNode.FullRegistryPath}" FontSize="11"
-                                                       Foreground="{DynamicResource AccentPrimaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                        </StackPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                            <Button DockPanel.Dock="Right" Content="🗑 Eliminar Chave" Style="{StaticResource DangerButtonStyle}"
+                                                    Command="{Binding DeleteSelectedRegistryNodeCommand}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="Valores da Chave Selecionada" FontSize="13.5" FontWeight="Bold" />
+                                                <TextBlock Text="{Binding SelectedRegistryNode.FullRegistryPath}" FontSize="11"
+                                                           Foreground="{DynamicResource AccentPrimaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
                                         <DataGrid Style="{StaticResource ModernDataGridStyle}"
                                                   ItemsSource="{Binding SelectedRegistryNode.Values}" IsReadOnly="True">
                                             <DataGrid.Columns>
