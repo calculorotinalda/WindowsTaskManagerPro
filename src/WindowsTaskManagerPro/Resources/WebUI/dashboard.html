@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="pt" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — Windows Task Manager Pro</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg: #0b1120;
+    --bg-mesh-1: rgba(56, 189, 248, 0.13);
+    --bg-mesh-2: rgba(99, 102, 241, 0.14);
+    --bg-mesh-3: rgba(16, 185, 129, 0.08);
+    --glass: rgba(18, 28, 52, 0.68);
+    --glass-hover: rgba(26, 39, 71, 0.85);
+    --glass-border: rgba(148, 163, 184, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.05);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-subtle: #64748b;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #f43f5e;
+    --row-hover: rgba(56, 189, 248, 0.08);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --track: rgba(148, 163, 184, 0.12);
+  }
+  :root[data-theme="light"] {
+    --bg: #f1f5f9;
+    --bg-mesh-1: rgba(14, 165, 233, 0.10);
+    --bg-mesh-2: rgba(99, 102, 241, 0.09);
+    --bg-mesh-3: rgba(16, 185, 129, 0.07);
+    --glass: rgba(255, 255, 255, 0.82);
+    --glass-hover: rgba(255, 255, 255, 0.96);
+    --glass-border: rgba(15, 23, 42, 0.09);
+    --glass-highlight: rgba(255, 255, 255, 0.65);
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-subtle: #64748b;
+    --accent: #0284c7;
+    --accent-2: #4f46e5;
+    --success: #059669;
+    --warning: #d97706;
+    --danger: #e11d48;
+    --row-hover: rgba(2, 132, 199, 0.07);
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    --track: rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  body {
+    background-image:
+      radial-gradient(640px circle at 10% 8%, var(--bg-mesh-1), transparent 58%),
+      radial-gradient(580px circle at 92% 12%, var(--bg-mesh-2), transparent 55%),
+      radial-gradient(500px circle at 50% 95%, var(--bg-mesh-3), transparent 55%);
+    background-attachment: fixed;
+    padding: 20px 24px 32px;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.28); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.45); }
+
+  .header-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    border-radius: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    animation: fadeSlide 0.35s ease;
+  }
+
+  .banner-left h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .banner-left p {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    margin-top: 4px;
+  }
+
+  .status-pills {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-highlight);
+  }
+  .pill .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 10px var(--success);
+    animation: pulse 2s infinite;
+  }
+  .pill.warn .dot { background: var(--warning); box-shadow: 0 0 10px var(--warning); }
+  .pill.danger .dot { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+  .quick-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: 1px solid var(--glass-border);
+    background: var(--glass-highlight);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { transform: translateY(-1px); background: var(--glass-hover); border-color: var(--accent); }
+  .btn-primary {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff;
+    border: none;
+    box-shadow: 0 6px 18px rgba(14, 165, 233, 0.32);
+  }
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .kpi-card {
+    position: relative;
+    overflow: hidden;
+    padding: 18px 18px 16px;
+    border-radius: 16px;
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    animation: fadeSlide 0.4s ease backwards;
+  }
+  .kpi-card:hover {
+    transform: translateY(-3px);
+    background: var(--glass-hover);
+    border-color: var(--card-accent, var(--accent));
+  }
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+    background: var(--card-grad, linear-gradient(90deg, #38bdf8, #818cf8));
+  }
+  .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .kpi-icon {
+    width: 32px; height: 32px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--icon-bg, rgba(56, 189, 248, 0.14));
+    color: var(--card-accent, var(--accent));
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .kpi-value {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .kpi-sub {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--text-subtle);
+  }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.25fr 1fr;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1100px) {
+    .charts-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 760px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow);
+    animation: fadeSlide 0.45s ease backwards;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .panel-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    justify-content: space-between;
+  }
+  .donut-svg { width: 152px; height: 152px; flex-shrink: 0; }
+  .legend { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+  .legend-item {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    transition: background 0.15s;
+  }
+  .legend-item:hover { background: var(--row-hover); }
+  .legend-left { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; }
+  .legend-val { font-weight: 700; }
+
+  .bars { display: flex; flex-direction: column; gap: 11px; }
+  .bar-row { display: flex; flex-direction: column; gap: 5px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 12px; }
+  .bar-name { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 78%; }
+  .bar-count { color: var(--text-muted); font-weight: 700; }
+  .bar-track { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.7s cubic-bezier(.22,1,.36,1); }
+
+  .tables-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 980px) {
+    .tables-grid { grid-template-columns: 1fr; }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-subtle);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  td {
+    padding: 9px 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+    vertical-align: middle;
+  }
+  tr.clickable { cursor: pointer; transition: background 0.15s; }
+  tr.clickable:hover { background: var(--row-hover); }
+  .task-name { font-weight: 600; color: var(--text); display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task-path { font-size: 10.5px; color: var(--text-subtle); display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-ok { background: rgba(16,185,129,0.16); color: #34d399; }
+  .badge-run { background: rgba(56,189,248,0.18); color: #38bdf8; }
+  .badge-err { background: rgba(244,63,94,0.18); color: #fb7185; }
+  .badge-dis { background: rgba(148,163,184,0.18); color: #94a3b8; }
+  :root[data-theme="light"] .badge-ok { color: #047857; }
+  :root[data-theme="light"] .badge-run { color: #0369a1; }
+  :root[data-theme="light"] .badge-err { color: #be123c; }
+  :root[data-theme="light"] .badge-dis { color: #475569; }
+
+  .empty {
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--text-subtle);
+    font-size: 12.5px;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(1.25); }
+  }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+  <div class="header-banner">
+    <div class="banner-left">
+      <h1>Centro de Controlo de Tarefas</h1>
+      <p id="lastUpdated">A carregar telemetria do Agendador de Tarefas do Windows...</p>
+    </div>
+    <div class="status-pills">
+      <div class="pill" id="servicePill">
+        <span class="dot"></span>
+        <span id="serviceText">Agendador: A verificar...</span>
+      </div>
+      <div class="pill" id="uacPill">
+        <span id="uacText">Modo Padrão</span>
+      </div>
+    </div>
+    <div class="quick-actions">
+      <button class="btn btn-primary" onclick="sendMsg('createTask')">+ Nova Tarefa</button>
+      <button class="btn" onclick="sendMsg('refresh')">Atualizar</button>
+      <button class="btn" onclick="sendMsg('navigate', 'Registry')">Diagnóstico Registo</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--card-accent:#38bdf8; --card-grad:linear-gradient(90deg,#38bdf8,#818cf8); --icon-bg:rgba(56,189,248,0.15);" onclick="sendMsg('navigate','AllTasks')">
+      <div class="kpi-top"><span class="kpi-label">Total de Tarefas</span><div class="kpi-icon">∑</div></div>
+      <div class="kpi-value" id="kpiTotal">0</div>
+      <div class="kpi-sub" id="kpiSplit">0 sistema • 0 utilizador</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#10b981; --card-grad:linear-gradient(90deg,#10b981,#34d399); --icon-bg:rgba(16,185,129,0.15);" onclick="sendMsg('navigate','AllTasks')">
+      <div class="kpi-top"><span class="kpi-label">Tarefas Ativas</span><div class="kpi-icon">✓</div></div>
+      <div class="kpi-value" id="kpiActive">0</div>
+      <div class="kpi-sub" id="kpiActivePct">0% do total</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#0ea5e9; --card-grad:linear-gradient(90deg,#0ea5e9,#06b6d4); --icon-bg:rgba(14,165,233,0.15);" onclick="sendMsg('navigate','Running')">
+      <div class="kpi-top"><span class="kpi-label">Em Execução</span><div class="kpi-icon">▶</div></div>
+      <div class="kpi-value" id="kpiRunning">0</div>
+      <div class="kpi-sub">Ativas neste momento</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#94a3b8; --card-grad:linear-gradient(90deg,#64748b,#94a3b8); --icon-bg:rgba(148,163,184,0.15);" onclick="sendMsg('navigate','Disabled')">
+      <div class="kpi-top"><span class="kpi-label">Desativadas</span><div class="kpi-icon">⏸</div></div>
+      <div class="kpi-value" id="kpiDisabled">0</div>
+      <div class="kpi-sub">Suspensas no Agendador</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#f43f5e; --card-grad:linear-gradient(90deg,#f43f5e,#fb7185); --icon-bg:rgba(244,63,94,0.15);" onclick="sendMsg('filterErrors')">
+      <div class="kpi-top"><span class="kpi-label">Com Erros</span><div class="kpi-icon">!</div></div>
+      <div class="kpi-value" id="kpiErrors">0</div>
+      <div class="kpi-sub">Último resultado com falha</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Distribuição por Estado</div>
+          <div class="panel-sub">Saúde operacional do Agendador</div>
+        </div>
+      </div>
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 160 160" id="stateDonut"></svg>
+        <div class="legend" id="stateLegend"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Top Pastas de Tarefas</div>
+          <div class="panel-sub">Volume de tarefas por ramo</div>
+        </div>
+      </div>
+      <div class="bars" id="folderBars"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Tipos de Agendamento</div>
+          <div class="panel-sub">Distribuição de acionadores</div>
+        </div>
+      </div>
+      <div class="bars" id="triggerBars"></div>
+    </div>
+  </div>
+
+  <div class="tables-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Últimas Tarefas Executadas</div>
+          <div class="panel-sub">Clique numa linha para inspecionar</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Tarefa</th><th>Última Execução</th><th>Resultado</th></tr>
+        </thead>
+        <tbody id="recentBody">
+          <tr><td colspan="3" class="empty">A carregar...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Próximas Tarefas Agendadas</div>
+          <div class="panel-sub">Agenda imediata do Windows</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Tarefa</th><th>Próxima Execução</th><th>Tipo</th></tr>
+        </thead>
+        <tbody id="upcomingBody">
+          <tr><td colspan="3" class="empty">A carregar...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+  function sendMsg(type, payload) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ type, payload: payload || "" });
+    }
+  }
+
+  function escapeHtml(s) {
+    if (!s) return "";
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  function renderDonut(data) {
+    const svg = document.getElementById("stateDonut");
+    const legend = document.getElementById("stateLegend");
+    const total = data.reduce((a, b) => a + b.value, 0) || 1;
+    const r = 58, cx = 80, cy = 80, circ = 2 * Math.PI * r;
+    let offset = 0;
+
+    let circles = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track)" stroke-width="18" />`;
+    for (const seg of data) {
+      if (seg.value <= 0) continue;
+      const len = (seg.value / total) * circ;
+      circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${seg.color}" stroke-width="18"
+        stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" stroke-linecap="butt"
+        transform="rotate(-90 ${cx} ${cy})"><title>${escapeHtml(seg.label)}: ${seg.value}</title></circle>`;
+      offset += len;
+    }
+
+    const activeTotal = data.reduce((a, b) => a + b.value, 0);
+    circles += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="800">${activeTotal}</text>`;
+    circles += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="600">TAREFAS</text>`;
+    svg.innerHTML = circles;
+
+    legend.innerHTML = data.map(seg => `
+      <div class="legend-item">
+        <span class="legend-left"><span class="swatch" style="background:${seg.color}"></span>${escapeHtml(seg.label)}</span>
+        <span class="legend-val">${seg.value}</span>
+      </div>`).join("");
+  }
+
+  function renderBars(containerId, items) {
+    const el = document.getElementById(containerId);
+    if (!items || items.length === 0) {
+      el.innerHTML = '<div class="empty">Sem dados disponíveis</div>';
+      return;
+    }
+    const max = Math.max(...items.map(i => i.Count || i.count || 0), 1);
+    el.innerHTML = items.slice(0, 6).map(i => {
+      const lbl = i.Label ?? i.label ?? "";
+      const cnt = i.Count ?? i.count ?? 0;
+      const col = i.Color ?? i.color ?? "#38bdf8";
+      const pct = Math.max(4, Math.round((cnt / max) * 100));
+      return `
+        <div class="bar-row">
+          <div class="bar-meta">
+            <span class="bar-name" title="${escapeHtml(lbl)}">${escapeHtml(lbl)}</span>
+            <span class="bar-count">${cnt}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct}%; background: linear-gradient(90deg, ${col}, ${col}cc);"></div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  window.updateDashboard = function(d) {
+    if (!d) return;
+    document.documentElement.setAttribute("data-theme", (d.Theme || "Dark").toLowerCase());
+
+    document.getElementById("lastUpdated").textContent =
+      `Estado em tempo real do Agendador do Windows • Atualizado às ${d.LastUpdated || "--:--:--"}`;
+
+    const svcPill = document.getElementById("servicePill");
+    svcPill.className = "pill" + (d.SchedulerServiceRunning ? "" : " danger");
+    document.getElementById("serviceText").textContent = `Serviço Schedule: ${d.SchedulerServiceState || "OK"}`;
+
+    const uacPill = document.getElementById("uacPill");
+    uacPill.className = "pill" + (d.IsAdministrator ? "" : " warn");
+    document.getElementById("uacText").textContent = d.IsAdministrator ? "Privilégios: Administrador" : "Privilégios: Utilizador Padrão";
+
+    document.getElementById("kpiTotal").textContent = d.TotalTasks;
+    document.getElementById("kpiSplit").textContent = `${d.SystemTasks} sistema • ${d.UserTasks} utilizador`;
+    document.getElementById("kpiActive").textContent = d.ActiveTasks;
+    const pct = d.TotalTasks > 0 ? Math.round((d.ActiveTasks / d.TotalTasks) * 100) : 0;
+    document.getElementById("kpiActivePct").textContent = `${pct}% do total`;
+    document.getElementById("kpiRunning").textContent = d.RunningTasks;
+    document.getElementById("kpiDisabled").textContent = d.DisabledTasks;
+    document.getElementById("kpiErrors").textContent = d.ErrorTasks;
+
+    const readyCount = Math.max(0, d.ActiveTasks - d.RunningTasks - d.ErrorTasks);
+    renderDonut([
+      { label: "Prontas / Saudáveis", value: readyCount, color: "#10b981" },
+      { label: "Em Execução", value: d.RunningTasks, color: "#38bdf8" },
+      { label: "Desativadas", value: d.DisabledTasks, color: "#64748b" },
+      { label: "Com Erros", value: d.ErrorTasks, color: "#f43f5e" }
+    ]);
+
+    renderBars("folderBars", d.FolderDistribution);
+    renderBars("triggerBars", d.TriggerDistribution);
+
+    const recentBody = document.getElementById("recentBody");
+    const rec = d.RecentExecutions || [];
+    if (rec.length === 0) {
+      recentBody.innerHTML = '<tr><td colspan="3" class="empty">Nenhuma execução recente registada</td></tr>';
+    } else {
+      recentBody.innerHTML = rec.map(t => {
+        const badgeCls = t.IsRunning ? "badge-run" : (t.HasError ? "badge-err" : "badge-ok");
+        const badgeTxt = t.IsRunning ? "Em execução" : (t.HasError ? t.ResultHex : "OK (0x0)");
+        return `<tr class="clickable" onclick="sendMsg('selectTask', '${escapeHtml(t.Path).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">
+          <td><span class="task-name" title="${escapeHtml(t.Name)}">${escapeHtml(t.Name)}</span><span class="task-path">${escapeHtml(t.Path)}</span></td>
+          <td>${escapeHtml(t.Time)}</td>
+          <td><span class="badge ${badgeCls}" title="${escapeHtml(t.ResultDesc)}">${escapeHtml(badgeTxt)}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    const upBody = document.getElementById("upcomingBody");
+    const up = d.UpcomingExecutions || [];
+    if (up.length === 0) {
+      upBody.innerHTML = '<tr><td colspan="3" class="empty">Sem próximas execuções agendadas</td></tr>';
+    } else {
+      upBody.innerHTML = up.map(t => `
+        <tr class="clickable" onclick="sendMsg('selectTask', '${escapeHtml(t.Path).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">
+          <td><span class="task-name" title="${escapeHtml(t.Name)}">${escapeHtml(t.Name)}</span><span class="task-path">${escapeHtml(t.Path)}</span></td>
+          <td>${escapeHtml(t.Time)}</td>
+          <td><span class="badge badge-run">${escapeHtml(t.ScheduleType)}</span></td>
+        </tr>`).join("");
+    }
+  };
+
+  sendMsg("ready");
+</script>
+</body>
+</html>

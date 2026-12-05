@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agendamentos Visuais — Windows Task Manager Pro</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg: #0b1120;
+    --glass: rgba(18, 28, 52, 0.72);
+    --glass-border: rgba(148, 163, 184, 0.15);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --track: rgba(148, 163, 184, 0.12);
+    --row-hover: rgba(56, 189, 248, 0.09);
+  }
+  :root[data-theme="light"] {
+    --bg: #f1f5f9;
+    --glass: rgba(255, 255, 255, 0.86);
+    --glass-border: rgba(15, 23, 42, 0.10);
+    --text: #0f172a;
+    --text-muted: #475569;
+    --accent: #0284c7;
+    --accent-2: #4f46e5;
+    --track: rgba(15, 23, 42, 0.08);
+    --row-hover: rgba(2, 132, 199, 0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px 18px;
+    user-select: none;
+  }
+  .panel {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+  }
+  .hdr {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+  }
+  .title { font-size: 13.5px; font-weight: 700; }
+  .sub { font-size: 11.5px; color: var(--text-muted); }
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 5px;
+    align-items: end;
+    height: 116px;
+    padding-top: 12px;
+  }
+  .col {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end;
+    cursor: pointer;
+  }
+  .bar-bg {
+    width: 100%; height: 84px; background: var(--track); border-radius: 7px;
+    display: flex; align-items: flex-end; overflow: hidden;
+  }
+  .bar {
+    width: 100%; border-radius: 7px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    transition: height 0.55s cubic-bezier(.22,1,.36,1), filter 0.2s;
+    min-height: 2px;
+  }
+  .col:hover .bar { filter: brightness(1.22); }
+  .hr { font-size: 10px; color: var(--text-muted); font-weight: 600; }
+  .cnt { font-size: 10px; font-weight: 700; color: var(--accent); height: 13px; }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="hdr">
+      <div>
+        <div class="title">Mapa Horário de Execuções Agendadas (24h)</div>
+        <div class="sub" id="summary">Distribuição das próximas execuções por hora do dia</div>
+      </div>
+    </div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+<script>
+  function sendMsg(type, payload) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ type, payload: payload || "" });
+    }
+  }
+  window.updateSchedules = function(data) {
+    if (!data) return;
+    document.documentElement.setAttribute("data-theme", (data.Theme || "Dark").toLowerCase());
+    const hours = data.HourCounts || new Array(24).fill(0);
+    const max = Math.max(...hours, 1);
+    const total = hours.reduce((a, b) => a + b, 0);
+    document.getElementById("summary").textContent =
+      `${total} tarefa(s) com horário agendado distribuídas ao longo das 24 horas`;
+
+    const tl = document.getElementById("timeline");
+    tl.innerHTML = hours.map((c, h) => {
+      const pct = c > 0 ? Math.max(10, Math.round((c / max) * 100)) : 2;
+      const hLabel = String(h).padStart(2, "0") + "h";
+      return `<div class="col" title="${hLabel}: ${c} tarefa(s)" onclick="sendMsg('filterHour', '${h}')">
+        <div class="cnt">${c > 0 ? c : ""}</div>
+        <div class="bar-bg"><div class="bar" style="height:${pct}%; opacity:${c > 0 ? 1 : 0.25}"></div></div>
+        <div class="hr">${h % 2 === 0 ? hLabel : ""}</div>
+      </div>`;
+    }).join("");
+  };
+  sendMsg("ready");
+</script>
+</body>
+</html>

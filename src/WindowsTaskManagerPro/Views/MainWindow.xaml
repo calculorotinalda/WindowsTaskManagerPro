@@ -1,0 +1,1055 @@
+<Window x:Class="WindowsTaskManagerPro.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:models="clr-namespace:WindowsTaskManagerPro.Models"
+        Title="Windows Task Manager Pro"
+        Icon="/Assets/Icons/app.ico"
+        Width="1380"
+        Height="860"
+        MinWidth="1024"
+        MinHeight="660"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFont}"
+        StateChanged="Window_StateChanged">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="RootGrid" Background="{DynamicResource BgPrimaryBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="52" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ==================== TOP TITLE BAR ==================== -->
+        <Border Grid.Row="0" Background="{DynamicResource BgSidebarBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="14,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Brand -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="/Assets/Images/logo.png" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Windows Task Manager Pro" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Gestão Avançada de Tarefas &amp; TaskCache" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Global Instant Search -->
+                <Border Grid.Column="1" MaxWidth="440" Height="34" Margin="24,0"
+                        Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="10" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <DockPanel Margin="10,0">
+                        <TextBlock DockPanel.Dock="Left" Text="🔍" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                        <TextBox Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}"
+                                 CaretBrush="{DynamicResource AccentPrimaryBrush}" VerticalContentAlignment="Center" FontSize="12.5"
+                                 Text="{Binding GlobalSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Pesquisa global instantânea em tarefas, caminhos, executáveis e registos" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Right Actions & Window Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+
+                    <!-- UAC Privilege Badge -->
+                    <Button Command="{Binding RequestElevationCommand}" Cursor="Hand" Margin="0,0,8,0"
+                            ToolTip="Clique para reiniciar com privilégios de Administrador (UAC)">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="99" Padding="11,5" BorderThickness="1"
+                                        Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAdministrator}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding AdminStatusText}" FontSize="11.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <!-- Theme Toggle -->
+                    <Button Style="{StaticResource CaptionButtonStyle}" Command="{Binding ToggleThemeCommand}"
+                            ToolTip="Alternar Tema (Dark Mode / Light Mode)" Margin="0,0,2,0">
+                        <TextBlock Text="◐" FontSize="15" />
+                    </Button>
+
+                    <!-- Notifications Bell -->
+                    <Button Style="{StaticResource CaptionButtonStyle}" Command="{Binding ToggleNotificationsCommand}"
+                            ToolTip="Notificações recentes" Margin="0,0,2,0">
+                        <Grid>
+                            <TextBlock Text="🔔" FontSize="13.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource DangerBrush}" CornerRadius="99" MinWidth="15" Height="15"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0" Padding="3,0"
+                                    Visibility="{Binding UnreadNotificationCount, Converter={StaticResource CountToVis}}">
+                                <TextBlock Text="{Binding UnreadNotificationCount}" Foreground="White" FontSize="9.5" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <!-- Settings Shortcut -->
+                    <Button Style="{StaticResource CaptionButtonStyle}" Command="{Binding NavigateCommand}" CommandParameter="Settings"
+                            ToolTip="Definições" Margin="0,0,8,0">
+                        <TextBlock Text="⚙" FontSize="15" />
+                    </Button>
+
+                    <Border Width="1" Height="20" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,8,0" />
+
+                    <!-- Minimize / Maximize / Close -->
+                    <Button Style="{StaticResource CaptionButtonStyle}" Click="Minimize_Click" ToolTip="Minimizar">
+                        <TextBlock Text="─" FontSize="11" />
+                    </Button>
+                    <Button Style="{StaticResource CaptionButtonStyle}" Click="Maximize_Click" ToolTip="Maximizar / Restaurar">
+                        <TextBlock x:Name="MaxIconText" Text="☐" FontSize="12" />
+                    </Button>
+                    <Button Style="{StaticResource CloseCaptionButtonStyle}" Click="Close_Click" ToolTip="Fechar">
+                        <TextBlock Text="✕" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ==================== MAIN BODY ==================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT SIDEBAR -->
+            <Border Grid.Column="0" Background="{DynamicResource BgSidebarBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <!-- Bottom Service Status Card -->
+                    <Border DockPanel.Dock="Bottom" Margin="12,8,12,14" Padding="12" CornerRadius="12"
+                            Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <DockPanel>
+                                <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center"
+                                         Fill="{DynamicResource SuccessBrush}" />
+                                <TextBlock Text="Serviço Schedule" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding SchedulerStatusText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="15,3,0,0" />
+                            <TextBlock Text="{Binding LastUpdatedText, StringFormat='Atualizado às {0}'}" FontSize="10.5"
+                                       Foreground="{DynamicResource TextMutedBrush}" Margin="15,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12,0,8">
+                        <StackPanel>
+                            <TextBlock Text="NAVEGAÇÃO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="20,4,0,8" />
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Dashboard, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Dashboard">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="◫" FontSize="14" Width="22" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                    <TextBlock Text="Dashboard" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=AllTasks, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="AllTasks">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="{DynamicResource BgElevatedBrush}" CornerRadius="8" Padding="7,2">
+                                        <TextBlock Text="{Binding TotalTasksCount}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="☰" FontSize="13.5" Width="22" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                    <TextBlock Text="Todas as tarefas" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Running, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Running">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="#2438BDF8" CornerRadius="8" Padding="7,2">
+                                        <TextBlock Text="{Binding RunningTasksCount}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="▶" FontSize="12" Width="22" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                    <TextBlock Text="Tarefas em execução" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Disabled, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Disabled">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="{DynamicResource BgElevatedBrush}" CornerRadius="8" Padding="7,2">
+                                        <TextBlock Text="{Binding DisabledTasksCount}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="⏸" FontSize="12" Width="22" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="Tarefas desativadas" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Schedules, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Schedules">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="⏱" FontSize="14" Width="22" Foreground="{DynamicResource AccentSecondaryBrush}" />
+                                    <TextBlock Text="Agendamentos" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <TextBlock Text="SISTEMA E DIAGNÓSTICO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="20,18,0,8" />
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Registry, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Registry">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="🗂" FontSize="13" Width="22" Foreground="{DynamicResource WarningBrush}" />
+                                    <TextBlock Text="Registry Explorer" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=History, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="History">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="↺" FontSize="14" Width="22" Foreground="{DynamicResource SuccessBrush}" />
+                                    <TextBlock Text="Histórico" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Logs, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Logs">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="▤" FontSize="13.5" Width="22" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="Logs" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+
+                            <RadioButton Style="{StaticResource SidebarNavButtonStyle}" GroupName="MainNav"
+                                         IsChecked="{Binding ActiveSection, Converter={StaticResource StrEqToBool}, ConverterParameter=Settings, Mode=OneWay}"
+                                         Command="{Binding NavigateCommand}" CommandParameter="Settings">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="⚙" FontSize="14" Width="22" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="Definições" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ==================== CENTRAL CONTENT AREA ==================== -->
+            <Grid Grid.Column="1" Background="{DynamicResource BgPrimaryBrush}">
+
+                <!-- 1. DASHBOARD VIEW (WebView2 Glassmorphism + Fallback) -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Dashboard}">
+                    <wv2:WebView2 x:Name="DashboardWebView" DefaultBackgroundColor="#0B1120" />
+                    <Border x:Name="DashboardFallbackPanel" Visibility="Collapsed" Padding="24">
+                        <StackPanel>
+                            <TextBlock Text="Dashboard — Windows Task Manager Pro" FontSize="22" FontWeight="Bold" Margin="0,0,0,16" />
+                            <WrapPanel>
+                                <Border Style="{StaticResource GlassCardStyle}" Width="190" Margin="0,0,12,12">
+                                    <StackPanel>
+                                        <TextBlock Text="TOTAL" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding TotalTasksCount}" FontSize="28" FontWeight="Bold" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource GlassCardStyle}" Width="190" Margin="0,0,12,12">
+                                    <StackPanel>
+                                        <TextBlock Text="ATIVAS" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding ActiveTasksCount}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource GlassCardStyle}" Width="190" Margin="0,0,12,12">
+                                    <StackPanel>
+                                        <TextBlock Text="EM EXECUÇÃO" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding RunningTasksCount}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource GlassCardStyle}" Width="190" Margin="0,0,12,12">
+                                    <StackPanel>
+                                        <TextBlock Text="COM ERROS" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding ErrorTasksCount}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 2. ALL TASKS — TASK EXPLORER VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=AllTasks}" Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Action Toolbar -->
+                    <Border Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="12" Margin="0,0,0,12">
+                        <WrapPanel VerticalAlignment="Center">
+                            <Button Content="+ Nova Tarefa" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateTaskCommand}" Margin="0,0,8,4" />
+                            <Button Content="Editar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding EditTaskCommand}" Margin="0,0,8,4" />
+                            <Button Content="▶ Executar" Style="{StaticResource SuccessButtonStyle}" Command="{Binding RunTaskCommand}" Margin="0,0,8,4" />
+                            <Button Content="■ Parar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding StopTaskCommand}" Margin="0,0,8,4" />
+                            <Button Content="Ativar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding EnableSelectedTasksCommand}" Margin="0,0,8,4" />
+                            <Button Content="Desativar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding DisableSelectedTasksCommand}" Margin="0,0,8,4" />
+                            <Button Content="Eliminar" Style="{StaticResource DangerButtonStyle}" Command="{Binding DeleteTasksCommand}" Margin="0,0,12,4" />
+                            <Button Content="Exportar XML" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportSelectedTasksCommand}" Margin="0,0,8,4" />
+                            <Button Content="Importar XML" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ImportTaskXmlCommand}" Margin="0,0,8,4" />
+                            <Button Content="↻ Atualizar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshAllTasksCommand}" Margin="0,0,0,4" />
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Filters Row -->
+                    <WrapPanel Grid.Row="1" Margin="2,0,2,12" VerticalAlignment="Center">
+                        <TextBlock Text="Estado:" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,6,0" FontSize="12" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="130" Margin="0,0,12,4"
+                                  ItemsSource="{Binding StateFilterOptions}" SelectedItem="{Binding TaskStateFilter}" />
+
+                        <TextBlock Text="Âmbito:" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,6,0" FontSize="12" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="120" Margin="0,0,12,4"
+                                  ItemsSource="{Binding ScopeFilterOptions}" SelectedItem="{Binding TaskScopeFilter}" />
+
+                        <TextBlock Text="Agendamento:" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,6,0" FontSize="12" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="168" Margin="0,0,12,4"
+                                  ItemsSource="{Binding TriggerFilterOptions}" SelectedItem="{Binding TaskTriggerFilter}" />
+
+                        <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Incluir subpastas"
+                                  IsChecked="{Binding IncludeSubfolders}" Margin="4,0,14,4" />
+
+                        <Button Content="Limpar Filtros" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ResetTaskFiltersCommand}" Padding="10,5" FontSize="11.5" Margin="0,0,0,4" />
+                    </WrapPanel>
+
+                    <!-- 3-Pane Explorer: Folder Tree | Task Grid | Details Drawer -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="225" MinWidth="170" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="310" MinWidth="240" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Folder Tree -->
+                        <Border Grid.Column="0" Style="{StaticResource GlassCardStyle}" Padding="10">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Pastas do Agendador" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,8" />
+                                <TreeView Background="Transparent" BorderThickness="0"
+                                          ItemsSource="{Binding FolderTree}"
+                                          SelectedItemChanged="FolderTree_SelectedItemChanged">
+                                    <TreeView.ItemContainerStyle>
+                                        <Style TargetType="TreeViewItem">
+                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                            <Setter Property="Padding" Value="4,3" />
+                                        </Style>
+                                    </TreeView.ItemContainerStyle>
+                                    <TreeView.ItemTemplate>
+                                        <HierarchicalDataTemplate DataType="{x:Type models:TaskFolderNode}" ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                <TextBlock Text="📁 " Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                                <TextBlock Text="{Binding DisplayLabel}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                            </DockPanel>
+                        </Border>
+
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
+
+                        <!-- Tasks DataGrid -->
+                        <Border Grid.Column="2" Style="{StaticResource GlassCardStyle}" Padding="0">
+                            <DataGrid Style="{StaticResource ModernDataGridStyle}"
+                                      ItemsSource="{Binding FilteredTasks}"
+                                      SelectedItem="{Binding SelectedTask, Mode=TwoWay}"
+                                      MouseDoubleClick="TasksGrid_MouseDoubleClick">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Executar Agora" Command="{Binding RunTaskCommand}" />
+                                        <MenuItem Header="Parar Execução" Command="{Binding StopTaskCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Editar Tarefa / Agendamento" Command="{Binding EditTaskCommand}" />
+                                        <MenuItem Header="Ativar" Command="{Binding EnableSelectedTasksCommand}" />
+                                        <MenuItem Header="Desativar" Command="{Binding DisableSelectedTasksCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Exportar XML" Command="{Binding ExportSelectedTasksCommand}" />
+                                        <MenuItem Header="Eliminar Tarefa" Command="{Binding DeleteTasksCommand}" />
+                                    </ContextMenu>
+                                </DataGrid.ContextMenu>
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="34" />
+                                    <DataGridTemplateColumn Header="Tarefa" Width="1.5*" SortMemberPath="Name">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <Border Visibility="{Binding IsSystemCritical, Converter={StaticResource BoolToVis}}"
+                                                                Background="#24F59E0B" CornerRadius="4" Padding="5,1" Margin="6,0,0,0"
+                                                                ToolTip="{Binding ProtectionReason}">
+                                                            <TextBlock Text="SISTEMA" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding FolderPath}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Estado" Width="105" SortMemberPath="StateDisplay">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="99" Padding="8,2" HorizontalAlignment="Left" Background="{DynamicResource BgElevatedBrush}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="7" Height="7" Margin="0,0,5,0"
+                                                                 Fill="{Binding StateDisplay, Converter={StaticResource StatusToBrush}}" />
+                                                        <TextBlock Text="{Binding StateDisplay}" FontSize="11.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding StateDisplay, Converter={StaticResource StatusToBrush}}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Agendamento" Binding="{Binding PrimaryScheduleType}" Width="115" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="Última Execução" Binding="{Binding LastRunDisplay}" Width="132" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="Próxima Execução" Binding="{Binding NextRunDisplay}" Width="132" IsReadOnly="True" />
+                                    <DataGridTemplateColumn Header="Resultado" Width="92" SortMemberPath="LastTaskResult">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding LastResultHex}" ToolTip="{Binding LastResultDescription}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Executável" Binding="{Binding Executable}" Width="1.2*" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="Utilizador" Binding="{Binding UserId}" Width="120" IsReadOnly="True" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="Transparent" />
+
+                        <!-- Task Properties Drawer -->
+                        <Border Grid.Column="4" Style="{StaticResource GlassCardStyle}" Padding="14">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Propriedades da Tarefa" FontSize="13.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="Selecione uma tarefa na lista para consultar os detalhes completos, argumentos, acionadores e XML."
+                                               FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+                                               Visibility="{Binding SelectedTask, Converter={StaticResource NullToVis}, ConverterParameter=Invert}" />
+
+                                    <StackPanel Visibility="{Binding SelectedTask, Converter={StaticResource NullToVis}}">
+                                        <TextBlock Text="{Binding SelectedTask.Name}" FontSize="15" FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentPrimaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedTask.Path}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextWrapping="Wrap" Margin="0,2,0,10" />
+
+                                        <Border Visibility="{Binding SelectedTask.IsSystemCritical, Converter={StaticResource BoolToVis}}"
+                                                Background="#22F59E0B" BorderBrush="#77F59E0B" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,10">
+                                            <TextBlock Text="{Binding SelectedTask.ProtectionReason}" FontSize="11"
+                                                       Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
+                                        </Border>
+
+                                        <TextBlock Text="DESCRIÇÃO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTask.Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,10" />
+
+                                        <TextBlock Text="EXECUTÁVEL E ARGUMENTOS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTask.Executable}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,2" />
+                                        <TextBlock Text="{Binding SelectedTask.Arguments}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="UTILIZADOR E CONTEXTO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTask.UserId}" FontSize="12" Margin="0,2,0,2" />
+                                        <TextBlock Text="{Binding SelectedTask.LogonTypeDisplay, StringFormat='Logon: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="ÚLTIMO RESULTADO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTask.LastResultHex}" FontSize="12.5" FontWeight="Bold" Margin="0,2,0,1" />
+                                        <TextBlock Text="{Binding SelectedTask.LastResultDescription}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="AGENDAMENTOS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTask.TriggerSummary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,14" />
+
+                                        <WrapPanel>
+                                            <Button Content="Editar" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding EditTaskCommand}" Margin="0,0,8,6" />
+                                            <Button Content="Copiar XML" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CopyTaskXmlCommand}" Margin="0,0,8,6" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- 3. RUNNING TASKS VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Running}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="■ Interromper Selecionada" Style="{StaticResource DangerButtonStyle}" Command="{Binding StopTaskCommand}" Margin="0,0,8,0" />
+                                <Button Content="↻ Atualizar" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshAllTasksCommand}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Tarefas em Execução" FontSize="18" FontWeight="Bold" />
+                                <TextBlock Text="Monitorização em tempo real de tarefas ativas no Agendador do Windows" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="0">
+                        <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding RunningTasks}" SelectedItem="{Binding SelectedTask}" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nome da Tarefa" Binding="{Binding Name}" Width="1.4*" />
+                                <DataGridTextColumn Header="Caminho" Binding="{Binding Path}" Width="1.6*" />
+                                <DataGridTextColumn Header="Iniciada em" Binding="{Binding LastRunDisplay}" Width="150" />
+                                <DataGridTextColumn Header="Executável" Binding="{Binding Executable}" Width="1.4*" />
+                                <DataGridTextColumn Header="Utilizador" Binding="{Binding UserId}" Width="130" />
+                                <DataGridTemplateColumn Header="Ação" Width="115">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="■ Parar" Style="{StaticResource DangerButtonStyle}" Padding="10,4" FontSize="11.5"
+                                                    Command="{Binding DataContext.StopTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- 4. DISABLED TASKS VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Disabled}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="✓ Ativar Selecionadas" Style="{StaticResource SuccessButtonStyle}" Command="{Binding EnableSelectedTasksCommand}" Margin="0,0,8,0" />
+                                <Button Content="Exportar XML" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportSelectedTasksCommand}" Margin="0,0,8,0" />
+                                <Button Content="Eliminar" Style="{StaticResource DangerButtonStyle}" Command="{Binding DeleteTasksCommand}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Tarefas Desativadas" FontSize="18" FontWeight="Bold" />
+                                <TextBlock Text="Ative, exporte ou remova tarefas suspensas individualmente ou em lote" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="0">
+                        <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding DisabledTasks}" SelectedItem="{Binding SelectedTask}">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="36" />
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.3*" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Caminho" Binding="{Binding Path}" Width="1.6*" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Última Execução" Binding="{Binding LastRunDisplay}" Width="145" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Executável" Binding="{Binding Executable}" Width="1.4*" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Categoria" Binding="{Binding CategoryBadge}" Width="90" IsReadOnly="True" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- 5. SCHEDULES VIEW (WebView2 24h Visual Heatmap + Triggers Grid) -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Schedules}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="190" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" CornerRadius="16" ClipToBounds="True" Margin="0,0,0,12"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                        <wv2:WebView2 x:Name="SchedulesWebView" DefaultBackgroundColor="#0B1120" />
+                    </Border>
+
+                    <DockPanel Grid.Row="1" Margin="2,0,2,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="+ Criar Tarefa Agendada" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateTaskCommand}" />
+                        </StackPanel>
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tipo de Agendamento:" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0" FontSize="12" />
+                            <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="180" Margin="0,0,12,0"
+                                      ItemsSource="{Binding TriggerFilterOptions}" SelectedItem="{Binding ScheduleTypeFilter}" />
+                            <Button Content="Limpar Filtro Horário" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding ClearHourFilterCommand}" Padding="10,5" FontSize="11.5" />
+                        </WrapPanel>
+                    </DockPanel>
+
+                    <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="0">
+                        <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding ScheduleItems}" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Tarefa" Binding="{Binding TaskName}" Width="1.3*" />
+                                <DataGridTextColumn Header="Tipo" Binding="{Binding TriggerType}" Width="145" />
+                                <DataGridTextColumn Header="Descrição do Agendamento" Binding="{Binding TriggerSummary}" Width="2*" />
+                                <DataGridTextColumn Header="Próxima Execução" Binding="{Binding NextRunDisplay}" Width="145" />
+                                <DataGridTextColumn Header="Utilizador" Binding="{Binding UserId}" Width="125" />
+                                <DataGridTemplateColumn Header="Editor" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Editar" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" FontSize="11.5"
+                                                    Command="{Binding DataContext.EditTaskByPathCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding TaskPath}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- 6. REGISTRY EXPLORER VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Registry}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="🔍 Analisar Registo" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ScanRegistryCommand}" Margin="0,0,8,0" />
+                                <Button Content="Exportar Diagnóstico" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportRegistryReportCommand}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Registry Explorer — TaskCache\Tree &amp; TaskCache\Tasks" FontSize="17" FontWeight="Bold" />
+                                <TextBlock Text="{Binding RegScanStatus}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock Text="Modo protegido de inspeção e diagnóstico: a eliminação de tarefas é sempre executada exclusivamente via API oficial do Agendador para evitar corrupção da base de dados."
+                                           FontSize="11" Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Registry KPI Strip -->
+                    <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,12">
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="12" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="ENTRADAS TREE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding RegTotalTree}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="12" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="CHAVES TASKS (GUID)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding RegTotalTasks}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="12" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="CONSISTENTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding RegConsistent}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="ÓRFÃS / INCONSISTENTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding RegIssues}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- Registry Tabs -->
+                    <TabControl Grid.Row="2" Style="{StaticResource ModernTabControlStyle}">
+                        <TabItem Header="Diagnóstico e Cruzamento (Tree ↔ Tasks ↔ Agendador)">
+                            <Grid Margin="0,10,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel Margin="0,0,0,10">
+                                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="280" Margin="0,0,10,0"
+                                             Text="{Binding RegistrySearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Pesquisar por caminho, GUID ou detalhe" />
+                                    <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="220"
+                                              ItemsSource="{Binding RegistryStatusFilters}" SelectedItem="{Binding RegistryStatusFilter}" />
+                                </WrapPanel>
+                                <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="0">
+                                    <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding FilteredRegistryLinks}"
+                                              SelectedItem="{Binding SelectedRegistryLink}" IsReadOnly="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTemplateColumn Header="Diagnóstico" Width="155" SortMemberPath="StatusDisplay">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding StatusDisplay}" FontWeight="Bold"
+                                                                   Foreground="{Binding StatusDisplay, Converter={StaticResource StatusToBrush}}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="Caminho da Tarefa" Binding="{Binding TaskPath}" Width="1.5*" />
+                                            <DataGridTextColumn Header="GUID (TaskCache)" Binding="{Binding TaskGuid}" Width="245" />
+                                            <DataGridCheckBoxColumn Header="Tree" Binding="{Binding TreeKeyExists, Mode=OneWay}" Width="55" />
+                                            <DataGridCheckBoxColumn Header="Tasks" Binding="{Binding TasksKeyExists, Mode=OneWay}" Width="58" />
+                                            <DataGridCheckBoxColumn Header="API" Binding="{Binding SchedulerExists, Mode=OneWay}" Width="50" />
+                                            <DataGridTextColumn Header="Detalhes" Binding="{Binding Details}" Width="1.8*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Border>
+                            </Grid>
+                        </TabItem>
+
+                        <TabItem Header="Navegador de Chaves (Tree &amp; Tasks)">
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Grid.Column="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <Border Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="10">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" Text="HKLM\...\Schedule\TaskCache\Tree" FontSize="12" FontWeight="Bold" Margin="4,0,0,6" />
+                                            <TreeView Background="Transparent" BorderThickness="0"
+                                                      ItemsSource="{Binding RegistryTreeNodes}"
+                                                      SelectedItemChanged="RegistryTree_SelectedItemChanged">
+                                                <TreeView.ItemTemplate>
+                                                    <HierarchicalDataTemplate DataType="{x:Type models:RegistryTreeNode}" ItemsSource="{Binding Children}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="🔑 " Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                                            <TextBlock Text="{Binding DisplayTitle}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        </StackPanel>
+                                                    </HierarchicalDataTemplate>
+                                                </TreeView.ItemTemplate>
+                                            </TreeView>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="10">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" Text="HKLM\...\Schedule\TaskCache\Tasks" FontSize="12" FontWeight="Bold" Margin="4,0,0,6" />
+                                            <TreeView Background="Transparent" BorderThickness="0"
+                                                      ItemsSource="{Binding RegistryTasksNodes}"
+                                                      SelectedItemChanged="RegistryTree_SelectedItemChanged">
+                                                <TreeView.ItemTemplate>
+                                                    <HierarchicalDataTemplate DataType="{x:Type models:RegistryTreeNode}" ItemsSource="{Binding Children}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="⚙ " Foreground="{DynamicResource AccentSecondaryBrush}" />
+                                                            <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        </StackPanel>
+                                                    </HierarchicalDataTemplate>
+                                                </TreeView.ItemTemplate>
+                                            </TreeView>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Grid.Column="2" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                            <TextBlock Text="Valores da Chave Selecionada" FontSize="13.5" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding SelectedRegistryNode.FullRegistryPath}" FontSize="11"
+                                                       Foreground="{DynamicResource AccentPrimaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <DataGrid Style="{StaticResource ModernDataGridStyle}"
+                                                  ItemsSource="{Binding SelectedRegistryNode.Values}" IsReadOnly="True">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="130" />
+                                                <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="105" />
+                                                <DataGridTextColumn Header="Dados" Binding="{Binding DataDisplay}" Width="*" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!-- 7. HISTORY VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=History}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Exportar Histórico" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportHistoryCommand}" />
+                            <StackPanel>
+                                <TextBlock Text="Histórico de Atividades" FontSize="18" FontWeight="Bold" />
+                                <TextBlock Text="Auditoria completa de criação, edição, execução, interrupção, backups e operações de registo" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="260" Margin="0,0,10,0"
+                                 Text="{Binding HistorySearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Pesquisar no histórico" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="150" Margin="0,0,10,0"
+                                  ItemsSource="{Binding HistoryOperationFilters}" SelectedItem="{Binding HistoryOperationFilter}" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="130"
+                                  ItemsSource="{Binding HistoryResultFilters}" SelectedItem="{Binding HistoryResultFilter}" />
+                    </WrapPanel>
+
+                    <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="0">
+                        <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding FilteredHistory}" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Data / Hora" Binding="{Binding TimestampDisplay}" Width="145" />
+                                <DataGridTextColumn Header="Operação" Binding="{Binding OperationType}" Width="105" />
+                                <DataGridTextColumn Header="Tarefa" Binding="{Binding TaskName}" Width="1.2*" />
+                                <DataGridTemplateColumn Header="Resultado" Width="95">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Result}" FontWeight="Bold"
+                                                       Foreground="{Binding Result, Converter={StaticResource StatusToBrush}}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Mensagem" Binding="{Binding Message}" Width="1.8*" />
+                                <DataGridTextColumn Header="Erro" Binding="{Binding ErrorMessage}" Width="1.3*" />
+                                <DataGridTextColumn Header="Utilizador" Binding="{Binding UserName}" Width="110" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- 8. LOGS VIEW -->
+                <Grid Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Logs}" Margin="18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Abrir Pasta de Logs" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenLogsFolderCommand}" Margin="0,0,8,0" />
+                                <Button Content="Exportar Logs" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportLogsCommand}" Margin="0,0,8,0" />
+                                <Button Content="Limpar Vista" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearLogsViewCommand}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Registo Técnico de Logs" FontSize="18" FontWeight="Bold" />
+                                <TextBlock Text="Eventos em tempo real gravados continuamente em disco" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="280" Margin="0,0,10,0"
+                                 Text="{Binding LogSearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtrar logs" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}" Width="140"
+                                  ItemsSource="{Binding LogLevelFilters}" SelectedItem="{Binding LogLevelFilter}" />
+                    </WrapPanel>
+
+                    <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="0">
+                        <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding FilteredLogs}" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampDisplay}" Width="165" />
+                                <DataGridTemplateColumn Header="Nível" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Level}" FontWeight="Bold"
+                                                       Foreground="{Binding Level, Converter={StaticResource StatusToBrush}}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Categoria" Binding="{Binding Category}" Width="115" />
+                                <DataGridTextColumn Header="Mensagem" Binding="{Binding Message}" Width="2*" />
+                                <DataGridTextColumn Header="Detalhes" Binding="{Binding Details}" Width="1.6*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- 9. SETTINGS & BACKUP/RESTORE VIEW -->
+                <ScrollViewer Visibility="{Binding ActiveSection, Converter={StaticResource StrEqToVis}, ConverterParameter=Settings}"
+                              VerticalScrollBarVisibility="Auto" Padding="20">
+                    <StackPanel MaxWidth="920" HorizontalAlignment="Left">
+                        <TextBlock Text="Definições, Segurança e Backup / Restauro" FontSize="20" FontWeight="Bold" Margin="0,0,0,16" />
+
+                        <!-- Appearance & Refresh -->
+                        <Border Style="{StaticResource GlassCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Aparência e Atualização" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,12" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding IsDarkTheme}"
+                                          Content="Usar Tema Dark Mode (desmarque para ativar o Light Mode)" Margin="0,0,0,10" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding ShowHiddenTasks}"
+                                          Content="Mostrar tarefas ocultas do Agendador" Margin="0,0,0,12" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Intervalo de atualização automática (segundos):" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="80" Text="{Binding AutoRefreshSeconds}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Security & Protection -->
+                        <Border Style="{StaticResource GlassCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Segurança, UAC e Proteção de Tarefas Críticas" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,12" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding ProtectCriticalSystemTasks}"
+                                          Content="Proteger tarefas críticas do Windows (\Microsoft\Windows\*) contra eliminação ou modificação acidental" Margin="0,0,0,8" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding ConfirmBeforeDelete}"
+                                          Content="Solicitar confirmação antes de eliminar tarefas" Margin="0,0,0,8" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding BackupXmlBeforeDelete}"
+                                          Content="Ativar por defeito a exportação de backup XML antes de eliminar" Margin="0,0,0,8" />
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding ConfirmBeforeStop}"
+                                          Content="Solicitar confirmação antes de interromper tarefas em execução" Margin="0,0,0,12" />
+
+                                <TextBlock Text="Diretório padrão de backups XML pré-eliminação" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding DefaultBackupDirectory}" Margin="0,0,0,12" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Guardar Definições" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveSettingsCommand}" Margin="0,0,10,0" />
+                                    <Button Content="Reiniciar como Administrador (UAC)" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RequestElevationCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Backup & Restore Center -->
+                        <Border Style="{StaticResource GlassCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Centro de Backup e Restauro" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,6" />
+                                <TextBlock Text="Exporte tarefas para XML/ZIP, importe com validação de esquema ou faça cópia das definições da aplicação."
+                                           FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12" />
+                                <WrapPanel>
+                                    <Button Content="Backup em Lote de Tarefas (ZIP)" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding BackupAllUserTasksCommand}" Margin="0,0,10,8" />
+                                    <Button Content="Importar / Restaurar Tarefa XML" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ImportTaskXmlCommand}" Margin="0,0,10,8" />
+                                    <Button Content="Exportar Definições (JSON)" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding BackupSettingsFileCommand}" Margin="0,0,10,8" />
+                                    <Button Content="Restaurar Definições (JSON)" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestoreSettingsFileCommand}" Margin="0,0,0,8" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- About -->
+                        <Border Style="{StaticResource GlassCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Windows Task Manager Pro v1.0.0" FontSize="14" FontWeight="Bold" />
+                                <TextBlock Text="Desenvolvido em C# / .NET 8 WPF + WebView2 com Windows Task Scheduler API e diagnóstico Registry TaskCache."
+                                           FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding CurrentUserDisplay, StringFormat='Sessão atual: {0}'}" FontSize="11.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ==================== OVERLAYS ==================== -->
+
+                <!-- Loading Pill Overlay -->
+                <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="18,10" CornerRadius="99"
+                        Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource AccentPrimaryBrush}" BorderThickness="1"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="⟳ " Foreground="{DynamicResource AccentPrimaryBrush}" FontWeight="Bold" />
+                        <TextBlock Text="{Binding BusyMessage}" FontSize="12.5" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Notifications Drawer -->
+                <Border VerticalAlignment="Top" HorizontalAlignment="Right" Width="340" MaxHeight="440" Margin="0,10,14,0"
+                        Style="{StaticResource GlassCardStyle}" Padding="14"
+                        Visibility="{Binding IsNotificationsOpen, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource CaptionButtonStyle}" Width="26" Height="26"
+                                    Command="{Binding ToggleNotificationsCommand}" />
+                            <TextBlock Text="Notificações" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding NotificationFeed}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="10" Padding="10,8" Margin="0,0,0,8"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,7,0"
+                                                             Fill="{Binding Severity, Converter={StaticResource StatusToBrush}}" />
+                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Message}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextWrapping="Wrap" Margin="15,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- Toast Notification Stack (Bottom-Right) -->
+                <ItemsControl ItemsSource="{Binding ActiveToasts}" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,18,18" Width="340">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,10" Padding="14,12" CornerRadius="12"
+                                    Background="{DynamicResource BgSurfaceBrush}"
+                                    BorderBrush="{Binding Severity, Converter={StaticResource StatusToBrush}}" BorderThickness="1.5">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+                                </Border.Effect>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource CaptionButtonStyle}" Width="24" Height="24"
+                                            VerticalAlignment="Top"
+                                            Command="{Binding DataContext.DismissToastCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold"
+                                                   Foreground="{Binding Severity, Converter={StaticResource StatusToBrush}}" />
+                                        <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

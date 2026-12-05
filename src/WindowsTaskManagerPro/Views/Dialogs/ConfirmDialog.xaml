@@ -1,0 +1,68 @@
+<Window x:Class="WindowsTaskManagerPro.Views.Dialogs.ConfirmDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Width="480"
+        SizeToContent="Height"
+        ShowInTaskbar="False">
+    <Border Background="{DynamicResource BgSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Margin="14">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.48" Color="#000000" />
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Top accent bar + title -->
+            <Border x:Name="HeaderBorder" CornerRadius="16,16,0,0" Padding="20,16"
+                    Background="{DynamicResource BgElevatedBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Border x:Name="IconBadge" Width="34" Height="34" CornerRadius="10" Margin="0,0,12,0"
+                            Background="#2438BDF8" VerticalAlignment="Center">
+                        <TextBlock x:Name="IconText" Text="?" FontSize="17" FontWeight="Bold"
+                                   Foreground="{DynamicResource AccentPrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="TitleBlock" Text="Confirmar Operação" FontSize="15.5" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- Message & optional backup checkbox -->
+            <StackPanel Grid.Row="1" Margin="22,18">
+                <TextBlock x:Name="MessageBlock" Text="" FontSize="13" LineHeight="20"
+                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+
+                <Border x:Name="BackupBoxPanel" Visibility="Collapsed" Margin="0,16,0,0" Padding="12,10"
+                        CornerRadius="10" Background="{DynamicResource BgElevatedBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                    <CheckBox x:Name="BackupCheckBox" Style="{StaticResource ModernCheckBoxStyle}" IsChecked="True"
+                              Content="Exportar cópia de segurança XML antes de eliminar (recomendado)" />
+                </Border>
+            </StackPanel>
+
+            <!-- Buttons -->
+            <Border Grid.Row="2" Padding="20,14" Background="{DynamicResource BgElevatedBrush}"
+                    CornerRadius="0,0,16,16" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancelar" Style="{StaticResource SecondaryButtonStyle}"
+                            MinWidth="96" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True" />
+                    <Button x:Name="ConfirmBtn" Content="Confirmar" Style="{StaticResource PrimaryButtonStyle}"
+                            MinWidth="120" Click="Confirm_Click" IsDefault="True" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

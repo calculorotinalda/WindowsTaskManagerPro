@@ -1,0 +1,464 @@
+<Window x:Class="WindowsTaskManagerPro.Views.Dialogs.TaskEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:WindowsTaskManagerPro.Models"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Width="860"
+        Height="680"
+        MinWidth="740"
+        MinHeight="560"
+        ShowInTaskbar="False">
+    <Border Background="{DynamicResource BgSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Margin="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.52" Color="#000000" />
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border CornerRadius="16,16,0,0" Padding="22,16"
+                    Background="{DynamicResource BgElevatedBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource CloseCaptionButtonStyle}"
+                            Click="Cancel_Click" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding DialogTitle}" FontSize="17" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Configuração completa via API oficial do Agendador de Tarefas do Windows"
+                                   FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Tabs -->
+            <TabControl Grid.Row="1" Style="{StaticResource ModernTabControlStyle}" Margin="18,12,18,6">
+
+                <!-- TAB 1: GERAL -->
+                <TabItem Header="Geral e Segurança">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,14">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.2*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Nome da Tarefa *" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding TaskName, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Pasta do Agendador" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                    <ComboBox Style="{StaticResource ModernComboBoxStyle}" IsEditable="True"
+                                              ItemsSource="{Binding AvailableFolders}" Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Descrição" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,14,0,6" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" Height="64" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8" />
+
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Autor" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding Enabled}"
+                                              Content="Tarefa ativada imediatamente após guardar" Margin="0,0,0,8" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource GlassCardStyle}" Margin="0,18,0,0" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Contexto de Execução e Privilégios" FontSize="13.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="Conta de Utilizador" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                            <Button Content="Utilizador Atual" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding SetCurrentUserCommand}" Margin="0,0,6,0" />
+                                            <Button Content="SYSTEM" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding SetSystemUserCommand}" />
+                                        </StackPanel>
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding UserId, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DockPanel>
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding RunWithHighestPrivileges}"
+                                              Content="Executar com os privilégios mais elevados (Administrador)" Margin="0,12,0,0" />
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding RunWhetherUserIsLoggedOn}"
+                                              Content="Executar mesmo sem sessão iniciada (requer autorização / privilégios)" Margin="0,10,0,0" />
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding DoNotStorePassword}"
+                                              Visibility="{Binding RunWhetherUserIsLoggedOn, Converter={StaticResource BoolToVis}}"
+                                              Content="Não armazenar palavra-passe (modo S4U — acesso apenas a recursos locais)" Margin="22,8,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- TAB 2: AÇÕES -->
+                <TabItem Header="Ações (Executável / Script)">
+                    <Grid Margin="4,14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Adicionar Ação de Execução" FontSize="13.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                <TextBlock Text="Executável ou Script *" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Procurar..." Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding BrowseExecutableCommand}" Margin="8,0,0,0" />
+                                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewActionExecutable, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Argumentos (opcional)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewActionArguments, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Diretório de Trabalho (opcional)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewActionWorkingDir, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Button Content="+ Adicionar Ação à Lista" Style="{StaticResource PrimaryButtonStyle}"
+                                        HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding AddActionCommand}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="12">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Ações Configuradas" FontSize="13" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,8" />
+                                <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding Actions}"
+                                          SelectedItem="{Binding SelectedAction}" IsReadOnly="True">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Executável / Script" Binding="{Binding Executable}" Width="1.5*" />
+                                        <DataGridTextColumn Header="Argumentos" Binding="{Binding Arguments}" Width="*" />
+                                        <DataGridTextColumn Header="Diretório" Binding="{Binding WorkingDirectory}" Width="*" />
+                                        <DataGridTemplateColumn Header="Remover" Width="88">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="Remover" Style="{StaticResource DangerButtonStyle}" Padding="8,3" FontSize="11"
+                                                            Command="{Binding DataContext.RemoveActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- TAB 3: AGENDAMENTOS / TRIGGERS -->
+                <TabItem Header="Agendamentos (Visual)">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,12">
+                        <StackPanel>
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Editor Visual de Agendamento / Acionador" FontSize="13.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.4*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="110" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Tipo de Agendamento" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox Style="{StaticResource ModernComboBoxStyle}"
+                                                      ItemsSource="{Binding TriggerKindOptions}"
+                                                      DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                      SelectedValue="{Binding EditorTriggerKind}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Data de Início" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <DatePicker SelectedDate="{Binding EditorStartDate}" Height="33" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Hora (HH:mm)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditorStartTime, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Daily options -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                                Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=Daily}">
+                                        <TextBlock Text="Repetir a cada" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="64" Text="{Binding EditorDaysInterval}" />
+                                        <TextBlock Text="dia(s)" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+
+                                    <!-- Weekly options -->
+                                    <StackPanel Margin="0,12,0,0"
+                                                Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=Weekly}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <TextBlock Text="Repetir a cada" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="64" Text="{Binding EditorWeeksInterval}" />
+                                            <TextBlock Text="semana(s) nos dias:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <WrapPanel>
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Seg" IsChecked="{Binding DayMon}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Ter" IsChecked="{Binding DayTue}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Qua" IsChecked="{Binding DayWed}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Qui" IsChecked="{Binding DayThu}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Sex" IsChecked="{Binding DayFri}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Sáb" IsChecked="{Binding DaySat}" Margin="0,0,14,4" />
+                                            <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Dom" IsChecked="{Binding DaySun}" Margin="0,0,14,4" />
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <!-- Monthly options -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                                Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=Monthly}">
+                                        <TextBlock Text="Dias do mês (ex: 1,15,28):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="160" Text="{Binding EditorDaysOfMonth}" />
+                                        <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Content="Último dia do mês" IsChecked="{Binding EditorRunLastDayOfMonth}" Margin="16,0,0,0" />
+                                    </StackPanel>
+
+                                    <!-- Startup / Logon options -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                                Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=AtStartup}">
+                                        <TextBlock Text="Atraso após arranque (segundos):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="80" Text="{Binding EditorDelaySeconds}" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                                Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=AtLogon}">
+                                        <TextBlock Text="Utilizador (vazio = qualquer):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="200" Text="{Binding EditorLogonUser}" />
+                                        <TextBlock Text="Atraso (s):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="14,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="70" Text="{Binding EditorDelaySeconds}" />
+                                    </StackPanel>
+
+                                    <!-- Event options -->
+                                    <Grid Margin="0,12,0,0"
+                                          Visibility="{Binding EditorTriggerKind, Converter={StaticResource StrEqToVis}, ConverterParameter=OnEvent}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="110" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Registo de Eventos" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                            <ComboBox Style="{StaticResource ModernComboBoxStyle}" IsEditable="True"
+                                                      ItemsSource="{Binding EventLogOptions}" Text="{Binding EditorEventLog}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Origem (opcional)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditorEventSource}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Event ID" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditorEventIdText}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Repetition & End Boundary -->
+                                    <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="10"
+                                            Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <WrapPanel VerticalAlignment="Center">
+                                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding EditorRepeatEnabled}"
+                                                          Content="Repetição automática a cada" Margin="0,0,8,0" />
+                                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="62" Text="{Binding EditorRepeatIntervalMinutes}" />
+                                                <TextBlock Text="min  •  Durante (horas):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,8,0" />
+                                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="62" Text="{Binding EditorRepeatDurationHours}" />
+                                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding EditorRepeatIndefinitely}"
+                                                          Content="Indefinidamente" Margin="12,0,0,0" />
+                                            </WrapPanel>
+                                            <WrapPanel Margin="0,10,0,0" VerticalAlignment="Center">
+                                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding EditorHasEndBoundary}"
+                                                          Content="Definir data de fim / expiração:" Margin="0,0,10,0" />
+                                                <DatePicker SelectedDate="{Binding EditorEndDate}" IsEnabled="{Binding EditorHasEndBoundary}" Width="140" />
+                                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding EditorTriggerEnabled}"
+                                                          Content="Acionador ativado" Margin="20,0,0,0" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Button Content="+ Adicionar Agendamento" Style="{StaticResource PrimaryButtonStyle}"
+                                            HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding AddTriggerCommand}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="Agendamentos Ativos nesta Tarefa" FontSize="13" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,8" />
+                                    <DataGrid Style="{StaticResource ModernDataGridStyle}" ItemsSource="{Binding Triggers}"
+                                              SelectedItem="{Binding SelectedTrigger}" IsReadOnly="True" MinHeight="120" MaxHeight="200">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Tipo" Binding="{Binding KindDisplay}" Width="160" />
+                                            <DataGridTextColumn Header="Resumo do Agendamento" Binding="{Binding Summary}" Width="*" />
+                                            <DataGridTemplateColumn Header="Remover" Width="88">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Remover" Style="{StaticResource DangerButtonStyle}" Padding="8,3" FontSize="11"
+                                                                Command="{Binding DataContext.RemoveTriggerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- TAB 4: CONDIÇÕES -->
+                <TabItem Header="Condições (Energia / Rede)">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,14">
+                        <StackPanel>
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Condições de Energia" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding DisallowStartIfOnBatteries}"
+                                              Content="Iniciar a tarefa apenas se o computador estiver ligado à corrente elétrica (AC)" Margin="0,0,0,8" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding StopIfGoingOnBatteries}"
+                                              Content="Interromper a tarefa se o computador mudar para alimentação por bateria" Margin="0,0,0,8" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding WakeToRun}"
+                                              Content="Acordar o computador para executar esta tarefa" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Condições de Inatividade (Idle)" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding RunOnlyIfIdle}"
+                                              Content="Iniciar apenas se o computador estiver inativo" Margin="0,0,0,10" />
+                                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding RunOnlyIfIdle}" Margin="22,0,0,8">
+                                        <TextBlock Text="Inativo durante (min):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="70" Text="{Binding IdleDurationMinutes}" />
+                                        <TextBlock Text="Aguardar inatividade até (min):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="16,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="70" Text="{Binding IdleWaitTimeoutMinutes}" />
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding StopOnIdleEnd}" IsEnabled="{Binding RunOnlyIfIdle}"
+                                              Content="Parar se o computador deixar de estar inativo" Margin="22,0,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Condições de Rede" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding RunOnlyIfNetworkAvailable}"
+                                              Content="Executar apenas quando existir ligação de rede disponível" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- TAB 5: DEFINIÇÕES E RECUPERAÇÃO -->
+                <TabItem Header="Avançadas e Recuperação">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,14">
+                        <StackPanel>
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Comportamento de Execução" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding AllowDemandStart}"
+                                              Content="Permitir execução manual a pedido" Margin="0,0,0,8" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding StartWhenAvailable}"
+                                              Content="Executar assim que possível após um início agendado ter sido perdido" Margin="0,0,0,8" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding AllowHardTerminate}"
+                                              Content="Forçar encerramento se a tarefa não parar quando solicitado" Margin="0,0,0,8" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding Hidden}"
+                                              Content="Ocultar tarefa (Hidden)" Margin="0,0,0,12" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Limite de tempo de execução (horas; 0 = sem limite)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding ExecutionTimeLimitHours}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Se a tarefa já estiver em execução" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox Style="{StaticResource ModernComboBoxStyle}"
+                                                      ItemsSource="{Binding MultipleInstancePolicies}"
+                                                      SelectedItem="{Binding MultipleInstancesPolicy}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource GlassCardStyle}" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Recuperação Automática após Falhas" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" IsChecked="{Binding RestartOnFailure}"
+                                              Content="Reiniciar automaticamente a tarefa se ocorrer uma falha" Margin="0,0,0,10" />
+                                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding RestartOnFailure}" Margin="22,0,0,0">
+                                        <TextBlock Text="Tentar novamente a cada (min):" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="70" Text="{Binding RestartIntervalMinutes}" />
+                                        <TextBlock Text="Máximo de tentativas:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="16,0,8,0" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Width="70" Text="{Binding RestartCount}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Padding="20,14" Background="{DynamicResource BgElevatedBrush}"
+                    CornerRadius="0,0,16,16" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Cancelar" Style="{StaticResource SecondaryButtonStyle}"
+                                MinWidth="100" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True" />
+                        <Button Content="Guardar Tarefa" Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="140" Click="Save_Click" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ValidationError}" Foreground="{DynamicResource DangerBrush}"
+                               FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
